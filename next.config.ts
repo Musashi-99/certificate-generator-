@@ -19,6 +19,7 @@ const csp = [
 
 const config: NextConfig = {
   poweredByHeader: false,
+  agentRules: false,
   serverExternalPackages: [
     "pdfjs-dist",
     "@napi-rs/canvas",
@@ -30,6 +31,7 @@ const config: NextConfig = {
     "archiver",
     "subset-font",
     "harfbuzzjs",
+    "playwright-core",
   ],
   async headers() {
     return [

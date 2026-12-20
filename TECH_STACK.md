@@ -1,4 +1,4 @@
-# TECH_STACK.md — IDC | Color Lab Certificate Management System
+# TECH_STACK.md — IEDC Lab Certificate Management System
 
 **Document purpose:** End-to-end technical architecture, technology choices, services, data model, processing flows, security, deployment and engineering standards.
 
@@ -168,7 +168,7 @@ PostgreSQL is the authoritative record store. Use Prisma migrations committed to
 | Model | Purpose |
 |---|---|
 | User | Administrator/professor identity and status |
-| Lab | IDC, Color Lab and other authorised units |
+| Lab | IEDC Lab and any other authorised units |
 | ProfessorLab | Many-to-many assignment between professors and labs |
 | Programme | Internship/workshop/course options per lab |
 | Template | Uploaded artwork, version and saved field layout |
@@ -269,8 +269,8 @@ Never rely on client-side route hiding. Never include static default secrets, te
 Suggested ID:
 
 ```text
-IDC-2026-7KQ4M9XD
-CLR-2026-8P2N6RWT
+IEDC-2026-7KQ4M9XD
+IEDC-2026-8P2N6RWT
 ```
 
 Generate random characters server-side using a cryptographically secure random source. Enforce a unique database constraint and retry on collision.
@@ -278,7 +278,7 @@ Generate random characters server-side using a cryptographically secure random s
 Canonical QR destination:
 
 ```text
-https://certificates.example.edu/verify/IDC-2026-7KQ4M9XD
+https://certificates.example.edu/verify/IEDC-2026-7KQ4M9XD
 ```
 
 Use a configured `APP_BASE_URL`, never an incoming Host header. QR contains a URL/identifier only. Verification always queries PostgreSQL.

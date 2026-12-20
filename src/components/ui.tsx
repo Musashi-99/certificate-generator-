@@ -18,6 +18,9 @@ const TONES: Record<string, [string, LucideIcon]> = {
   REVOKED: ["bg-danger-soft", XCircle],
   INVALID: ["bg-danger-soft", XCircle],
   SUSPENDED: ["bg-danger-soft", XCircle],
+  NOT_FOUND: ["bg-surface-muted", Circle],
+  NOT_VALID: ["bg-warning-soft", AlertTriangle],
+  INACTIVE: ["bg-surface-muted", Circle],
 };
 const ICON_COLOURS: Record<string, string> = {
   "bg-success-soft": "text-success",

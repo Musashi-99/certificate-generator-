@@ -30,6 +30,18 @@ export default async function Page() {
                 type: "checkbox",
                 defaultValue: settings.showDatesPublicly,
               },
+              {
+                name: "qrDefault",
+                label: "Add a QR code to certificates by default",
+                type: "checkbox",
+                defaultValue: settings.qrDefault,
+              },
+              {
+                name: "professorsMayChooseQr",
+                label: "Professors may turn the QR code on or off",
+                type: "checkbox",
+                defaultValue: settings.professorsMayChooseQr,
+              },
             ]}
           />
         </section>

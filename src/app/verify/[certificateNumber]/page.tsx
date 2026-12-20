@@ -31,7 +31,7 @@ const STATES = {
   },
   NOT_VALID: {
     title: "Not a valid certificate",
-    text: "This number does not belong to an issued certificate.",
+    text: "This certificate is pending or could not be generated, so it is not valid.",
     tone: "alert-warning",
     Icon: AlertTriangle,
     colour: "text-warning",

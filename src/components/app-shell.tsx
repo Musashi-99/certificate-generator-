@@ -1,4 +1,5 @@
 "use client";
+import { SHORT_NAME } from "@/lib/institution";
 import {
   BarChart3,
   BookOpen,
@@ -27,32 +28,31 @@ import { api } from "./api";
 const item = (href: string, label: string, Icon: typeof Menu) => ({ href, label, Icon });
 
 const PROFESSOR = [
+  item("/make", "Make Certificates", FilePlus2),
   item("/dashboard", "Overview", LayoutDashboard),
-  item("/issue", "Issue Certificate", FilePlus2),
-  item("/bulk", "Bulk Generate", FileStack),
   item("/certificates", "Certificates", Files),
-  item("/batches", "Batches", BarChart3),
+  item("/batches", "Batches", FileStack),
   item("/verify", "Verification", ShieldCheck),
   item("/help", "Help", HelpCircle),
 ];
 const LAB_ADMIN = [
+  item("/make", "Make Certificates", FilePlus2),
   item("/dashboard", "Overview", LayoutDashboard),
-  item("/issue", "Issue Certificate", FilePlus2),
-  item("/bulk", "Bulk Generate", FileStack),
   item("/certificates", "Certificates", Files),
-  item("/batches", "Bulk Batches", BarChart3),
+  item("/batches", "Batches", FileStack),
   item("/templates", "Templates", LayoutTemplate),
   item("/laboratories", "Laboratories", Building2),
   item("/programmes", "Programmes", BookOpen),
   item("/revocations", "Revocations", ShieldX),
   item("/reports", "Reports", BarChart3),
   item("/audit-logs", "Audit Logs", ScrollText),
+  item("/verification-activity", "Verification Activity", ShieldCheck),
   item("/help", "Help", HelpCircle),
 ];
 const SUPER = [
-  ...LAB_ADMIN.slice(0, 8),
+  ...LAB_ADMIN.slice(0, 7),
   item("/professors", "Professors & Access", Users),
-  ...LAB_ADMIN.slice(8, 11),
+  ...LAB_ADMIN.slice(7, 11),
   item("/settings", "Settings", Settings),
   LAB_ADMIN[11],
 ];
@@ -89,9 +89,9 @@ export function AppShell({
         <div className="mb-4 flex items-center justify-between px-2 py-2">
           <span className="flex items-center gap-2 font-semibold">
             <span aria-hidden className="grid size-9 place-items-center rounded-xl bg-[#c2461a] text-white">
-              IC
+              IE
             </span>
-            IDC | Color Lab
+            {SHORT_NAME}
           </span>
           <button type="button" className="btn btn-ghost btn-sm lg:hidden" aria-label="Close menu" onClick={() => setOpen(false)}>
             <X className="size-4" />

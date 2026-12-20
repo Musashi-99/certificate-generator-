@@ -2,13 +2,23 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { api } from "./api";
+import { CopyLinkButton } from "./copy-link-button";
 import { Dialog } from "./dialog";
 
 export type IssueOptions = {
   labs: { id: string; name: string }[];
-  templates: { id: string; labId: string; name: string; version: number; custom: { key: string; label: string; required: boolean }[] }[];
+  templates: {
+    id: string;
+    labId: string;
+    programmeId: string | null;
+    name: string;
+    version: number;
+    custom: { key: string; label: string; required: boolean }[];
+    qr: { available: boolean; enabled: boolean };
+  }[];
   programmes: { id: string; labId: string; name: string }[];
   emailEnabled: boolean;
+  canChooseQr: boolean;
 };
 
 const empty = { labId: "", templateId: "", programmeId: "", studentName: "", studentEmail: "", startDate: "", endDate: "" };
@@ -21,14 +31,17 @@ export function IssueForm({ options }: { options: IssueOptions }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState<"" | "preview" | "issue">("");
   const [confirming, setConfirming] = useState(false);
-  const [issued, setIssued] = useState<{ id: string; certificateNumber: string } | null>(null);
+  const [issued, setIssued] = useState<{ id: string; certificateNumber: string; verificationUrl: string } | null>(null);
+  const [qr, setQr] = useState<boolean | undefined>(undefined);
   const requestKey = useRef<string>("");
   const formRef = useRef<HTMLFormElement>(null);
 
   const templates = options.templates.filter((t) => t.labId === values.labId);
-  const programmes = options.programmes.filter((p) => p.labId === values.labId);
   const template = templates.find((t) => t.id === values.templateId);
-  const payload = { ...values, customFields: custom };
+  const programmes = options.programmes.filter(
+    (p) => p.labId === values.labId && (!template?.programmeId || p.id === template.programmeId),
+  );
+  const payload = { ...values, customFields: custom, qr };
 
   useEffect(
     () => () => {
@@ -42,7 +55,14 @@ export function IssueForm({ options }: { options: IssueOptions }) {
     requestKey.current = "";
     setPreview("");
     setIssued(null);
-    setValues((v) => ({ ...v, [name]: value, ...(name === "labId" ? { templateId: "", programmeId: "" } : {}) }));
+    if (name === "labId" || name === "templateId") setQr(undefined);
+    const assigned = name === "templateId" ? options.templates.find((t) => t.id === value)?.programmeId : null;
+    setValues((v) => ({
+      ...v,
+      [name]: value,
+      ...(name === "labId" ? { templateId: "", programmeId: "" } : {}),
+      ...(assigned ? { programmeId: assigned } : {}),
+    }));
   }
 
   async function doPreview() {
@@ -64,7 +84,7 @@ export function IssueForm({ options }: { options: IssueOptions }) {
     setError("");
     requestKey.current ||= crypto.randomUUID();
     try {
-      const result = await api<{ id: string; certificateNumber: string }>("/api/certificates", {
+      const result = await api<{ id: string; certificateNumber: string; verificationUrl: string }>("/api/certificates", {
         body: { ...payload, sendEmail },
         headers: { "idempotency-key": requestKey.current },
       });
@@ -151,6 +171,21 @@ export function IssueForm({ options }: { options: IssueOptions }) {
             />
           </div>
         ))}
+        {options.canChooseQr && template?.qr.available && (
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={qr ?? template.qr.enabled}
+              onChange={(e) => {
+                requestKey.current = "";
+                setPreview("");
+                setIssued(null);
+                setQr(e.target.checked);
+              }}
+            />
+            Print a verification QR code
+          </label>
+        )}
         {options.emailEnabled && values.studentEmail && (
           <label className="flex items-center gap-2">
             <input type="checkbox" checked={sendEmail} onChange={(e) => setSendEmail(e.target.checked)} />
@@ -174,6 +209,7 @@ export function IssueForm({ options }: { options: IssueOptions }) {
               <Link className="btn btn-sm" href={`/certificates/${issued.id}`}>
                 View certificate
               </Link>
+              <CopyLinkButton url={issued.verificationUrl} label="Copy Verification Link" />
               <button
                 type="button"
                 className="btn btn-sm"

@@ -5,6 +5,9 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 COPY prisma ./prisma
 RUN npm ci
+# Chromium renders uploaded HTML templates.
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+RUN npx playwright-core install --with-deps chromium
 COPY . .
 # Build-time placeholders only; real values are supplied when the container runs.
 RUN APP_BASE_URL=https://build.invalid DATABASE_URL=postgresql://build:build@127.0.0.1/build REDIS_URL=redis://127.0.0.1 npm run build

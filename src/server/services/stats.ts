@@ -65,3 +65,17 @@ export async function dashboard(actor: Actor) {
     admin,
   };
 }
+
+/** Lab administrators see lookups of their own laboratories; unknown numbers belong to no laboratory. */
+export async function verificationActivity(actor: Actor) {
+  const where = labScope(actor);
+  const [groups, recent] = await Promise.all([
+    db.verificationEvent.groupBy({
+      by: ["result"],
+      where: { ...where, createdAt: { gte: new Date(Date.now() - 30 * 86_400_000) } },
+      _count: true,
+    }),
+    db.verificationEvent.findMany({ where, orderBy: { createdAt: "desc" }, take: 100 }),
+  ]);
+  return { totals: Object.fromEntries(groups.map((g) => [g.result, g._count])) as Record<string, number>, recent };
+}

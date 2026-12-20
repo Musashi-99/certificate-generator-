@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { PassThrough } from "node:stream";
 import type { RowStatus } from "@prisma/client";
 import archiver from "archiver";
+import { PDFDocument } from "pdf-lib";
 import { z } from "zod";
 import { fromDbDate, parseDate } from "@/lib/dates";
 import { inputFields, layoutSchema } from "@/lib/layout";
@@ -10,9 +11,11 @@ import { type Actor, batchScope, requireLabAccess } from "../authz";
 import { db } from "../db";
 import { AppError, badRequest, conflict, notFound } from "../errors";
 import { log } from "../log";
+import { resolveQr } from "../qr";
 import { BATCH_QUEUE, queue } from "../queue";
 import { storage } from "../storage";
 import { downloadName, issueCertificate, issueSchema } from "./certificates";
+import { queueCertificateEmail } from "./email";
 import { type Cell, readSheet, toCsv, toXlsx } from "./spreadsheet";
 import { actorForUser } from "./users";
 
@@ -74,6 +77,9 @@ export async function createBatch(
     if (!programme || programme.labId !== input.labId || !programme.active) {
       throw badRequest("The programme is not available in this laboratory");
     }
+    if (template.programmeId && template.programmeId !== programme.id) {
+      throw badRequest("This template is not assigned to that programme");
+    }
   }
   const sheet = await readSheet(input.buffer, input.fileName);
   const id = randomUUID();
@@ -85,7 +91,7 @@ export async function createBatch(
       id,
       labId: input.labId,
       templateId: template.id,
-      programmeId: input.programmeId || null,
+      programmeId: input.programmeId || template.programmeId,
       createdById: actor.id,
       fileName: input.fileName,
       uploadKey,
@@ -157,6 +163,10 @@ export async function validateBatch(actor: Actor, id: string, mappingInput: unkn
         : programmes.find((p) => p.id === batch.programmeId);
       if (!programme) {
         errors.push(programmeText ? `Programme "${programmeText}" is not configured for this laboratory` : "Programme is missing");
+      }
+
+      if (programme && batch.template.programmeId && programme.id !== batch.template.programmeId) {
+        errors.push("This template is not assigned to that programme");
       }
 
       const dates = (["start_date", "end_date"] as const).map((key) => {
@@ -236,18 +246,19 @@ export async function recoverBatches() {
   }
 }
 
-export async function confirmBatch(actor: Actor, id: string, options: { includeDuplicates: boolean; sendEmail: boolean }) {
+export async function confirmBatch(actor: Actor, id: string, options: { includeDuplicates: boolean; sendEmail: boolean; qr?: boolean }) {
   const batch = await getBatch(actor, id);
   if (batch.createdById !== actor.id) throw badRequest("Only the person who uploaded this file can confirm it");
   requireLabAccess(actor, batch.labId);
   if (batch.template.status !== "ACTIVE") {
     throw conflict("The template is no longer active. Upload the file again with the current template.");
   }
+  const qrEnabled = await resolveQr(actor, batch.template, layoutSchema.parse(batch.template.layout), options.qr);
   const statuses: RowStatus[] = options.includeDuplicates ? ["VALID", "DUPLICATE"] : ["VALID"];
   await db.$transaction(async (tx) => {
     const claimed = await tx.batch.updateMany({
       where: { id, status: "READY" },
-      data: { status: "PROCESSING", confirmedAt: new Date(), sendEmail: options.sendEmail },
+      data: { status: "PROCESSING", confirmedAt: new Date(), sendEmail: options.sendEmail, qrEnabled },
     });
     if (!claimed.count) throw conflict("This batch is not ready or was already confirmed");
     const queued = await tx.batchRow.updateMany({ where: { batchId: id, status: { in: statuses } }, data: { status: "QUEUED" } });
@@ -259,7 +270,7 @@ export async function confirmBatch(actor: Actor, id: string, options: { includeD
         entity: "Batch",
         entityId: id,
         labId: batch.labId,
-        metadata: { rows: queued.count, ...options },
+        metadata: { rows: queued.count, ...options, qr: qrEnabled },
       },
       tx,
     );
@@ -293,7 +304,8 @@ export async function processRow(rowId: string, finalAttempt: boolean) {
   try {
     const actor = await actorForUser(row.batch.createdById);
     if (!actor) throw new AppError(403, "FORBIDDEN", "The account that started this batch is not active");
-    const certificate = await issueCertificate(actor, row.data, {
+    const input = { ...(row.data as object), qr: row.batch.qrEnabled ?? undefined };
+    const certificate = await issueCertificate(actor, input, {
       idempotencyKey: row.idempotencyKey,
       batchId: row.batchId,
       sendEmail: row.batch.sendEmail,
@@ -338,6 +350,42 @@ export async function cancelBatch(actor: Actor, id: string) {
   const issuedRows = await db.batchRow.count({ where: { batchId: id, status: "ISSUED" } });
   await db.batch.update({ where: { id }, data: { issuedRows } });
   await audit({ actorId: actor.id, action: "BATCH_CANCELLED", entity: "Batch", entityId: id, labId: batch.labId });
+}
+
+/** Every valid PDF of the batch in one file, so it can be printed in one go. */
+export async function batchPrintPdf(actor: Actor, id: string) {
+  const batch = await getBatch(actor, id);
+  const certificates = await db.certificate.findMany({
+    where: { batchId: id, status: "ISSUED" },
+    select: { fileKey: true },
+    orderBy: { batchRow: { rowNumber: "asc" } },
+  });
+  if (!certificates.length) throw badRequest("This batch has no issued certificates to print");
+  const merged = await PDFDocument.create();
+  for (const c of certificates) {
+    const source = await PDFDocument.load(await storage().get(c.fileKey!));
+    for (const page of await merged.copyPages(source, source.getPageIndices())) merged.addPage(page);
+  }
+  await audit({
+    actorId: actor.id,
+    action: "BATCH_DOWNLOADED",
+    entity: "Batch",
+    entityId: id,
+    labId: batch.labId,
+    metadata: { files: certificates.length, format: "print" },
+  });
+  return { body: Buffer.from(await merged.save()), fileName: `batch-${id.slice(0, 8)}.pdf` };
+}
+
+/** Queues one email for each valid certificate in the batch that has an address. */
+export async function emailBatch(actor: Actor, id: string) {
+  const batch = await getBatch(actor, id);
+  requireLabAccess(actor, batch.labId);
+  const certificates = await db.certificate.findMany({ where: { batchId: id, status: "ISSUED", studentEmail: { not: null } } });
+  const recipients = certificates.filter((c) => c.studentEmail);
+  if (!recipients.length) throw badRequest("No certificate in this batch has an email address");
+  for (const certificate of recipients) await queueCertificateEmail(actor, certificate);
+  return { queued: recipients.length };
 }
 
 /** Streams a ZIP of currently valid PDFs, reading one file at a time. */

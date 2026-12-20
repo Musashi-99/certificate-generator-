@@ -14,7 +14,8 @@ export function BulkUpload({ options, limits }: { options: IssueOptions; limits:
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const templates = options.templates.filter((t) => t.labId === labId);
-  const programmes = options.programmes.filter((p) => p.labId === labId);
+  const assigned = templates.find((t) => t.id === templateId)?.programmeId;
+  const programmes = options.programmes.filter((p) => p.labId === labId && (!assigned || p.id === assigned));
 
   async function upload(event: React.FormEvent) {
     event.preventDefault();
@@ -80,7 +81,10 @@ export function BulkUpload({ options, limits }: { options: IssueOptions; limits:
             "templateId",
             "Template",
             templateId,
-            setTemplateId,
+            (v) => {
+              setTemplateId(v);
+              setProgrammeId("");
+            },
             templates.map((t) => ({ id: t.id, name: `${t.name} (v${t.version})` })),
           )}
           {select("programmeId", "Default programme (optional)", programmeId, setProgrammeId, programmes, false)}

@@ -72,7 +72,7 @@ export function inputFields(layout: Layout) {
 }
 
 /** Returns problems that would make a layout unsafe to save against a page. */
-export function layoutErrors(layout: Layout, page: { width: number; height: number }, forActivation = false): string[] {
+export function layoutErrors(layout: Layout, page: { width: number; height: number }, forActivation = false, requireQr = true): string[] {
   const errors: string[] = [];
   const ids = new Set<string>();
   for (const f of layout.fields) {
@@ -86,8 +86,9 @@ export function layoutErrors(layout: Layout, page: { width: number; height: numb
     if (f.minFontSize > f.fontSize) errors.push(`${f.label}: minimum font size is larger than font size`);
   }
   if (forActivation) {
-    for (const key of ["recipient_name", "certificate_number", "qr_code"]) {
-      if (!layout.fields.some((f) => f.key === key)) errors.push(`An active template needs the ${key} field`);
+    for (const key of ["recipient_name", "certificate_number", ...(requireQr ? ["qr_code"] : [])]) {
+      const printed = layout.fields.some((f) => f.key === key || (key !== "qr_code" && placeholdersIn(f.text ?? "").includes(key)));
+      if (!printed) errors.push(`An active template needs the ${key} field`);
     }
     const qr = layout.fields.find((f) => f.key === "qr_code");
     if (qr && Math.min(qr.width, qr.height) < 50) errors.push("The QR code must be at least 50 pt to scan reliably");

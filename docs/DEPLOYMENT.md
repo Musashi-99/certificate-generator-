@@ -5,10 +5,10 @@ Web app, worker, PostgreSQL, Redis (with persistence), private S3-compatible buc
 
 One image runs both processes:
 ```sh
-docker build -t idc-certificates .
-docker run --env-file production.env idc-certificates npm run db:deploy
-docker run --env-file production.env -p 3100:3100 idc-certificates
-docker run --env-file production.env idc-certificates npm run worker
+docker build -t iedc-certificates .
+docker run --env-file production.env iedc-certificates npm run db:deploy
+docker run --env-file production.env -p 3100:3100 iedc-certificates
+docker run --env-file production.env iedc-certificates npm run worker
 ```
 `docker-compose.yml` is for development: its default passwords must not be used in production.
 

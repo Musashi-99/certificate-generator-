@@ -8,3 +8,8 @@ playwright-report/
 next-env.d.ts
 coverage/
 .e2e/
+e2e.log
+AGENTS.md
+CLAUDE.md
+.cursor/
+.claude/

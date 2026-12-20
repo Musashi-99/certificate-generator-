@@ -25,6 +25,11 @@ export async function verifyCertificate(input: string): Promise<Verification> {
   if (!CERTIFICATE_NUMBER_PATTERN.test(number)) return { result: "NOT_FOUND" };
   try {
     const c = await db.certificate.findUnique({ where: { certificateNumber: number }, include: { lab: true } });
+    const found = !c ? "NOT_FOUND" : c.status === "ISSUED" ? "VALID" : c.status === "REVOKED" ? "REVOKED" : "NOT_VALID";
+    // Activity logging must never break verification.
+    await db.verificationEvent
+      .create({ data: { certificateNumber: number, labId: c?.labId, result: found } })
+      .catch((error) => log("warn", "verification_log_failed", { error: (error as Error).message }));
     if (!c) return { result: "NOT_FOUND" };
     if (c.status !== "ISSUED" && c.status !== "REVOKED") return { result: "NOT_VALID" };
     const settings = await getSettings();

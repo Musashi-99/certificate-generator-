@@ -2,12 +2,18 @@ import { z } from "zod";
 import { env } from "@/lib/env";
 import { badRequest } from "@/server/errors";
 import { route } from "@/server/http";
-import { cancelBatch, confirmBatch, retryFailed, validateBatch } from "@/server/services/batches";
+import { cancelBatch, confirmBatch, emailBatch, retryFailed, validateBatch } from "@/server/services/batches";
 
 const body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("validate"), mapping: z.record(z.string(), z.string()), requireEmail: z.boolean().default(false) }),
-  z.object({ action: z.literal("confirm"), includeDuplicates: z.boolean().default(false), sendEmail: z.boolean().default(false) }),
+  z.object({
+    action: z.literal("confirm"),
+    includeDuplicates: z.boolean().default(false),
+    sendEmail: z.boolean().default(false),
+    qr: z.boolean().optional(),
+  }),
   z.object({ action: z.literal("retry") }),
+  z.object({ action: z.literal("email") }),
   z.object({ action: z.literal("cancel") }),
 ]);
 
@@ -20,7 +26,9 @@ export const POST = route(
         return;
       case "confirm":
         if (body.sendEmail && !env.emailEnabled) throw badRequest("Email delivery is not configured");
-        return confirmBatch(actor, params.id, { includeDuplicates: body.includeDuplicates, sendEmail: body.sendEmail });
+        return confirmBatch(actor, params.id, { includeDuplicates: body.includeDuplicates, sendEmail: body.sendEmail, qr: body.qr });
+      case "email":
+        return emailBatch(actor, params.id);
       case "retry":
         return retryFailed(actor, params.id);
       case "cancel":

@@ -17,7 +17,9 @@ import { queue, BATCH_QUEUE, EMAIL_QUEUE } from "@/server/queue";
 import { redis } from "@/server/redis";
 import {
   batchReport,
+  batchPrintPdf,
   batchZip,
+  emailBatch,
   confirmBatch,
   createBatch,
   getBatch,
@@ -34,7 +36,15 @@ import {
   revokeCertificate,
 } from "@/server/services/certificates";
 import { deliverEmail, queueCertificateEmail } from "@/server/services/email";
-import { activateTemplate, copyTemplate, saveDraft, uploadTemplate } from "@/server/services/templates";
+import {
+  activateTemplate,
+  copyTemplate,
+  deactivateTemplate,
+  listTemplates,
+  saveDraft,
+  setTemplateOptions,
+  uploadTemplate,
+} from "@/server/services/templates";
 import { actorForUser, inviteUser, updateUser } from "@/server/services/users";
 import { verifyCertificate } from "@/server/services/verification";
 import { storage } from "@/server/storage";
@@ -42,7 +52,7 @@ import { storage } from "@/server/storage";
 const admin: Actor = { id: "admin", name: "Admin", email: "a@example.test", role: "SUPER_ADMIN", labs: [] };
 let professor: Actor;
 let outsider: Actor;
-const ids = { idc: "", clr: "", summer: "", winter: "", template: "", otherTemplate: "" };
+const ids = { iedc: "", sec: "", summer: "", winter: "", template: "", otherTemplate: "" };
 
 async function person(email: string, labId: string, canRevoke = false) {
   const user = await db.user.create({
@@ -52,7 +62,7 @@ async function person(email: string, labId: string, canRevoke = false) {
 }
 
 const input = (over: Record<string, unknown> = {}) => ({
-  labId: ids.idc,
+  labId: ids.iedc,
   templateId: ids.template,
   programmeId: ids.summer,
   studentName: "Asha Verma",
@@ -80,21 +90,21 @@ async function decodeQr(pdf: Buffer) {
 }
 
 beforeAll(async () => {
-  const idc = await db.lab.create({ data: { code: "IDC", name: "IDC Lab" } });
-  const clr = await db.lab.create({ data: { code: "CLR", name: "Color Lab" } });
-  ids.idc = idc.id;
-  ids.clr = clr.id;
-  ids.summer = (await db.programme.create({ data: { labId: idc.id, name: "Summer Internship" } })).id;
-  ids.winter = (await db.programme.create({ data: { labId: idc.id, name: "Winter Internship" } })).id;
-  await db.programme.create({ data: { labId: clr.id, name: "Summer Internship" } });
-  professor = await person("prof@example.test", idc.id);
-  outsider = await person("color@example.test", clr.id);
+  const iedc = await db.lab.create({ data: { code: "IEDC", name: "IEDC Lab" } });
+  const sec = await db.lab.create({ data: { code: "SEC", name: "Second Lab" } });
+  ids.iedc = iedc.id;
+  ids.sec = sec.id;
+  ids.summer = (await db.programme.create({ data: { labId: iedc.id, name: "Summer Internship" } })).id;
+  ids.winter = (await db.programme.create({ data: { labId: iedc.id, name: "Winter Internship" } })).id;
+  await db.programme.create({ data: { labId: sec.id, name: "Summer Internship" } });
+  professor = await person("prof@example.test", iedc.id);
+  outsider = await person("second@example.test", sec.id);
 
-  const template = await uploadTemplate(admin, { labId: idc.id, name: "Internship", buffer: await placeholderArtwork() });
+  const template = await uploadTemplate(admin, { labId: iedc.id, name: "Internship", buffer: await placeholderArtwork() });
   await saveDraft(admin, template.id, { layout: placeholderLayout() });
   await activateTemplate(admin, template.id, true);
   ids.template = template.id;
-  const other = await uploadTemplate(admin, { labId: clr.id, name: "Color", buffer: await placeholderArtwork() });
+  const other = await uploadTemplate(admin, { labId: sec.id, name: "Second", buffer: await placeholderArtwork() });
   ids.otherTemplate = other.id;
 });
 
@@ -111,7 +121,7 @@ describe("templates", () => {
       '<svg xmlns="http://www.w3.org/2000/svg" width="842" height="595"><rect width="842" height="595" fill="#fff"/></svg>',
     );
     for (const buffer of [await base.clone().png().toBuffer(), await base.clone().jpeg().toBuffer(), svg]) {
-      const t = await uploadTemplate(admin, { labId: ids.idc, name: "Image", buffer });
+      const t = await uploadTemplate(admin, { labId: ids.iedc, name: "Image", buffer });
       expect(t.pageWidth).toBe(842);
       expect(Math.abs(t.pageHeight - 595)).toBeLessThan(1);
       expect(t.status).toBe("DRAFT");
@@ -130,7 +140,7 @@ describe("templates", () => {
       Buffer.from(await empty.save()),
       Buffer.from("<svg><script/></svg>"),
     ]) {
-      await expect(uploadTemplate(admin, { labId: ids.idc, name: "Bad", buffer })).rejects.toMatchObject({ status: 400 });
+      await expect(uploadTemplate(admin, { labId: ids.iedc, name: "Bad", buffer })).rejects.toMatchObject({ status: 400 });
     }
   });
 
@@ -266,7 +276,7 @@ describe("single issuance", () => {
   });
 
   it("fills wording paragraphs and asks for their custom values", async () => {
-    const template = await uploadTemplate(admin, { labId: ids.idc, name: "Wording", buffer: await placeholderArtwork() });
+    const template = await uploadTemplate(admin, { labId: ids.iedc, name: "Wording", buffer: await placeholderArtwork() });
     const layout = placeholderLayout();
     layout.fields = layout.fields.filter((f) => !["programme_name", "start_date", "end_date"].includes(f.key));
     layout.fields.push(
@@ -295,7 +305,7 @@ describe("single issuance", () => {
 
     // The supplied generator's column names (name, branch, season, DD.MM.YYYY) work unchanged.
     const csv = "name,branch,season,start_date,end_date,cert_id\nArya Gupta,CSE,Winter,15.12.2026,28.02.2027,20260311";
-    const batch = await createBatch(professor, { labId: ids.idc, templateId: template.id, buffer: Buffer.from(csv), fileName: "s.csv" });
+    const batch = await createBatch(professor, { labId: ids.iedc, templateId: template.id, buffer: Buffer.from(csv), fileName: "s.csv" });
     expect(await validateBatch(professor, batch.id, batch.mapping)).toMatchObject({ validRows: 1, invalidRows: 0 });
   });
 
@@ -343,9 +353,9 @@ describe("retries and limits", () => {
     const spy = vi.spyOn(storage(), "put").mockRejectedValueOnce(new Error("disk full"));
     await expect(issueCertificate(professor, input({ studentName: "Closed Lab" }), { idempotencyKey: key })).rejects.toThrow();
     spy.mockRestore();
-    await db.lab.update({ where: { id: ids.idc }, data: { active: false } });
+    await db.lab.update({ where: { id: ids.iedc }, data: { active: false } });
     await expect(issueCertificate(professor, input({ studentName: "Closed Lab" }), { idempotencyKey: key })).rejects.toThrow(/not active/);
-    await db.lab.update({ where: { id: ids.idc }, data: { active: true } });
+    await db.lab.update({ where: { id: ids.iedc }, data: { active: true } });
   });
 
   it("rate limits public verification", async () => {
@@ -366,7 +376,7 @@ describe("access control", () => {
     await expect(getCertificate(outsider, mine.id)).rejects.toMatchObject({ status: 404 });
     await expect(downloadCertificate(outsider, mine.id)).rejects.toMatchObject({ status: 404 });
     expect((await listCertificates(outsider, {})).total).toBe(0);
-    expect((await listCertificates(outsider, { labId: ids.idc })).total).toBe(0);
+    expect((await listCertificates(outsider, { labId: ids.iedc })).total).toBe(0);
   });
 
   it("rejects unauthenticated and cross-site requests", async () => {
@@ -385,7 +395,7 @@ describe("access control", () => {
       email: "new@example.test",
       name: "New Professor",
       role: "PROFESSOR",
-      labs: [{ labId: ids.idc, canRevoke: false }],
+      labs: [{ labId: ids.iedc, canRevoke: false }],
     });
     expect(invited.link).toContain("/set-password#");
     await expect(login("new@example.test", "anything-at-all")).rejects.toMatchObject({ status: 401 });
@@ -410,7 +420,7 @@ describe("verification and revocation", () => {
   it("shows only public fields, then revoked while keeping history", async () => {
     const issued = await issue({ studentName: "Revoke Target" });
     const valid = await verifyCertificate(issued.certificateNumber.toLowerCase());
-    expect(valid).toMatchObject({ result: "VALID", studentName: "Revoke Target", laboratory: "IDC Lab" });
+    expect(valid).toMatchObject({ result: "VALID", studentName: "Revoke Target", laboratory: "IEDC Lab" });
     expect(Object.keys(valid).sort()).toEqual([
       "certificateNumber",
       "endDate",
@@ -437,10 +447,10 @@ describe("verification and revocation", () => {
   });
 
   it("reports unknown numbers and database outages", async () => {
-    expect(await verifyCertificate("IDC-2026-ZZZZZZZZ")).toEqual({ result: "NOT_FOUND" });
+    expect(await verifyCertificate("IEDC-2026-ZZZZZZZZ")).toEqual({ result: "NOT_FOUND" });
     expect(await verifyCertificate("' OR 1=1")).toEqual({ result: "NOT_FOUND" });
     const spy = vi.spyOn(db.certificate, "findUnique").mockRejectedValueOnce(new Error("connection refused"));
-    expect(await verifyCertificate("IDC-2026-ZZZZZZZZ")).toEqual({ result: "UNAVAILABLE" });
+    expect(await verifyCertificate("IEDC-2026-ZZZZZZZZ")).toEqual({ result: "UNAVAILABLE" });
     spy.mockRestore();
   });
 });
@@ -481,7 +491,7 @@ describe("bulk generation", () => {
       "=cmd|calc,,Summer Internship,2026-05-18,2026-07-31",
     );
     const batch = await createBatch(professor, {
-      labId: ids.idc,
+      labId: ids.iedc,
       templateId: ids.template,
       buffer: Buffer.from(lines.join("\n")),
       fileName: "students.csv",
@@ -520,6 +530,10 @@ describe("bulk generation", () => {
     expect(certificates.every((c) => c.status === "ISSUED")).toBe(true);
     expect(await db.batch.findUniqueOrThrow({ where: { id: batch.id } })).toMatchObject({ issuedRows: 93, failedRows: 0 });
 
+    const printed = await PDFDocument.load((await batchPrintPdf(professor, batch.id)).body);
+    expect(printed.getPageCount()).toBe(await db.certificate.count({ where: { batchId: batch.id, status: "ISSUED" } }));
+    await expect(batchPrintPdf(outsider, batch.id)).rejects.toMatchObject({ status: 404 });
+    await expect(emailBatch(outsider, batch.id)).rejects.toMatchObject({ status: 404 });
     const { stream } = await batchZip(professor, batch.id);
     const chunks: Buffer[] = [];
     for await (const chunk of stream) chunks.push(chunk as Buffer);
@@ -542,7 +556,7 @@ describe("bulk generation", () => {
     sheet.addRow(["Excel Date", new Date("2026-12-01T00:00:00Z"), new Date("2027-01-15T00:00:00Z")]);
     sheet.addRow(["Excel Serial", 46357, 46402]);
     const batch = await createBatch(professor, {
-      labId: ids.idc,
+      labId: ids.iedc,
       templateId: ids.template,
       programmeId: ids.winter,
       buffer: Buffer.from(await workbook.xlsx.writeBuffer()),
@@ -553,5 +567,114 @@ describe("bulk generation", () => {
     const rows = await db.batchRow.findMany({ where: { batchId: batch.id }, orderBy: { rowNumber: "asc" } });
     expect(rows[0].data).toMatchObject({ startDate: "2026-12-01", endDate: "2027-01-15" });
     expect(rows[1].data).toMatchObject({ startDate: "2026-12-01", endDate: "2027-01-15" });
+  });
+});
+
+describe("HTML templates, optional QR and assignment", () => {
+  const css = `body { margin: 0; width: 1123px; height: 794px; position: relative; font-family: sans-serif; }
+    h1 { position: absolute; top: 80px; left: 0; width: 100%; margin: 0; text-align: center; color: #102653; }
+    [data-field] { position: absolute; left: 160px; width: 800px; text-align: center; }`;
+  const page = `<!doctype html><html><head><link rel="stylesheet" href="style.css"></head><body>
+    <h1>Workshop Certificate</h1>
+    <div data-field="recipient_name" style="top:300px;height:60px;font-size:40px;font-weight:700">SAMPLE NAME</div>
+    <div data-field="certificate_number" style="top:40px;height:24px;font-size:14px">NUMBER</div>
+    <div data-field="qr_code" style="top:620px;left:940px;width:130px;height:130px"></div>
+  </body></html>`;
+  const assets = [{ name: "style.css", buffer: Buffer.from(css) }];
+  let html = "";
+
+  const upload = (source: string, files = assets) =>
+    uploadTemplate(admin, { labId: ids.iedc, name: "Workshop", buffer: Buffer.from(source), assets: files });
+
+  it("maps data-field elements and keeps only the static artwork", async () => {
+    const template = await upload(page);
+    html = template.id;
+    expect(template).toMatchObject({ sourceType: "html", pageWidth: expect.closeTo(842, 0), pageHeight: expect.closeTo(595, 0) });
+    const layout = template.layout as { fields: { key: string; x: number; y: number; width: number; color: string }[] };
+    expect(layout.fields.map((f) => f.key)).toEqual(["recipient_name", "certificate_number", "qr_code"]);
+    expect(layout.fields[0]).toMatchObject({ x: 120, y: 225, width: 600 });
+    const artwork = await pdfText(await storage().get(template.backgroundKey));
+    expect(artwork).toContain("Workshop Certificate");
+    expect(artwork).not.toContain("SAMPLE NAME");
+    await activateTemplate(admin, template.id, true);
+  });
+
+  it("refuses missing files and external resources", async () => {
+    await expect(upload(page, [])).rejects.toThrow(/style\.css/);
+    const remote = page.replace("<h1>", '<img src="http://127.0.0.1:5440/x.png"><h1>');
+    await expect(upload(remote)).rejects.toMatchObject({ status: 400 });
+    await expect(upload(page, [{ name: "../x.css", buffer: Buffer.from("") }])).rejects.toThrow(/not allowed/);
+  });
+
+  it("issues with and without a QR code, both verifiable", async () => {
+    const withCode = await issue({ templateId: html, studentName: "With Code" });
+    expect(withCode.qrEnabled).toBe(true);
+    const first = await fileOf(withCode.id);
+    expect(await decodeQr(first.pdf)).toBe(`https://certificates.example.test/verify/${withCode.certificateNumber}`);
+    expect(await pdfText(first.pdf)).toContain("With Code");
+
+    await expect(issue({ templateId: html, qr: false })).rejects.toMatchObject({ status: 403 });
+    const without = await issueCertificate(admin, input({ templateId: html, studentName: "No Code", qr: false }), {
+      idempotencyKey: crypto.randomUUID(),
+    });
+    expect(without).toMatchObject({ status: "ISSUED", qrEnabled: false });
+    expect(await decodeQr((await fileOf(without.id)).pdf)).toBeUndefined();
+    for (const c of [withCode, without]) {
+      expect(await verifyCertificate(c.certificateNumber)).toMatchObject({ result: "VALID" });
+    }
+    expect(await db.verificationEvent.count({ where: { certificateNumber: without.certificateNumber, labId: ids.iedc } })).toBe(1);
+  });
+
+  it("follows the template and institution settings, and leaves old PDFs alone", async () => {
+    const before = await issue({ templateId: html, studentName: "Before Change" });
+    await setTemplateOptions(admin, html, { programmeId: null, qrEnabled: false });
+    expect(await issue({ templateId: html })).toMatchObject({ qrEnabled: false });
+    await setTemplateOptions(admin, html, { programmeId: null, qrEnabled: null });
+    await db.setting.create({ data: { key: "qrDefault", value: false } });
+    expect(await issue({ templateId: html })).toMatchObject({ qrEnabled: false });
+    await db.setting.update({ where: { key: "qrDefault" }, data: { value: true } });
+
+    const revision = await uploadTemplate(admin, {
+      labId: ids.iedc,
+      name: "",
+      buffer: Buffer.from(page.replace("Workshop Certificate", "Revised Certificate")),
+      replaces: html,
+    });
+    expect(revision).toMatchObject({ version: 2, status: "DRAFT", name: "Workshop" });
+    await activateTemplate(admin, revision.id, true);
+    const after = await fileOf(before.id);
+    expect(sha256(after.pdf)).toBe(before.sha256);
+    expect(await pdfText(after.pdf)).toContain("Workshop Certificate");
+    html = revision.id;
+  });
+
+  it("restricts a template to its programme, including in bulk", async () => {
+    await setTemplateOptions(admin, html, { programmeId: ids.winter, qrEnabled: null });
+    await expect(issue({ templateId: html })).rejects.toThrow(/not assigned to that programme/);
+    await expect(issue({ templateId: html, programmeId: ids.winter })).resolves.toMatchObject({ status: "ISSUED" });
+    const csv = "student_name,programme_name,start_date,end_date\nA Person,Summer Internship,2026-05-18,2026-07-31\nB Person,Winter Internship,2026-12-01,2027-01-15";
+    const batch = await createBatch(professor, { labId: ids.iedc, templateId: html, buffer: Buffer.from(csv), fileName: "p.csv" });
+    expect(await validateBatch(professor, batch.id, batch.mapping)).toMatchObject({ validRows: 1, invalidRows: 1 });
+    await expect(confirmBatch(professor, batch.id, { includeDuplicates: false, sendEmail: false, qr: false })).rejects.toMatchObject({
+      status: 403,
+    });
+    await confirmBatch(admin, batch.id, { includeDuplicates: false, sendEmail: false }).catch(() => {});
+    await db.setting.create({ data: { key: "professorsMayChooseQr", value: true } });
+    await confirmBatch(professor, batch.id, { includeDuplicates: false, sendEmail: false, qr: false });
+    const row = await db.batchRow.findFirstOrThrow({ where: { batchId: batch.id, status: "QUEUED" } });
+    // The stored choice still applies if the permission is withdrawn mid-run.
+    await db.setting.delete({ where: { key: "professorsMayChooseQr" } });
+    await processRow(row.id, true);
+    expect(await db.certificate.findFirstOrThrow({ where: { batchId: batch.id } })).toMatchObject({ status: "ISSUED", qrEnabled: false });
+  });
+
+  it("hides deactivated and other laboratories' templates from professors", async () => {
+    const names = async (actor: Actor) => (await listTemplates(actor)).map((t) => t.id);
+    expect(await names(professor)).toContain(html);
+    expect(await names(outsider)).not.toContain(html);
+    await deactivateTemplate(admin, html);
+    expect(await names(professor)).not.toContain(html);
+    await expect(issue({ templateId: html, programmeId: ids.winter })).rejects.toThrow(/not active/);
+    await expect(saveDraft(admin, html, { layout: placeholderLayout() })).rejects.toMatchObject({ status: 409 });
   });
 });

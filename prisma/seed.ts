@@ -1,4 +1,4 @@
-// Development starting data: two laboratories, two programmes each and a DRAFT placeholder template.
+// Development starting data: the IEDC laboratory, two programmes and a DRAFT placeholder template.
 // It creates no users and no certificates.
 import { audit } from "@/server/audit";
 import type { Actor } from "@/server/authz";
@@ -10,10 +10,7 @@ if (process.env.NODE_ENV === "production") throw new Error("The development seed
 
 const system: Actor = { id: "system-seed", name: "Seed", email: "", role: "SUPER_ADMIN", labs: [] };
 
-for (const [code, name] of [
-  ["IDC", "IDC Lab"],
-  ["CLR", "Color Lab"],
-]) {
+for (const [code, name] of [["IEDC", "IEDC Lab"]]) {
   const lab = await db.lab.upsert({ where: { code }, update: {}, create: { code, name } });
   for (const programme of ["Summer Internship", "Winter Internship"]) {
     await db.programme.upsert({

@@ -1,4 +1,4 @@
-# DESIGN.md — IDC | Color Lab Certificate Management System
+# DESIGN.md — IEDC Lab Certificate Management System
 
 **Document purpose:** Visual direction, design tokens, component rules, screen specifications, responsive behaviour and accessibility requirements.
 
@@ -17,7 +17,7 @@ The application must feel:
 
 ## 2. Brand and visual identity
 
-Working product name: **IDC | Color Lab Certificate Management**
+Working product name: **IEDC Lab Certificate Management**
 
 Use the institution's official name and approved logo only after the institution provides them. Until then, use a neutral text-based placeholder mark. Do not imitate or reuse the Finexy logo.
 

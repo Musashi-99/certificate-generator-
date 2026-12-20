@@ -27,6 +27,7 @@ enum TokenType {
 enum TemplateStatus {
   DRAFT
   ACTIVE
+  INACTIVE
   ARCHIVED
 }
 
@@ -134,35 +135,42 @@ model Programme {
   active Boolean @default(true)
 
   certificates Certificate[]
+  templates    Template[]
 
   @@unique([labId, name])
 }
 
 model Template {
-  id            String         @id @default(cuid())
-  familyId      String
-  version       Int
-  labId         String
-  lab           Lab            @relation(fields: [labId], references: [id])
-  name          String
-  status        TemplateStatus @default(DRAFT)
-  sourceKey     String
-  sourceType    String
-  backgroundKey String
-  pageWidth     Float
-  pageHeight    Float
-  layout        Json
-  createdById   String
-  approvedById  String?
-  approvedAt    DateTime?
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
+  id              String         @id @default(cuid())
+  familyId        String
+  version         Int
+  labId           String
+  lab             Lab            @relation(fields: [labId], references: [id])
+  name            String
+  status          TemplateStatus @default(DRAFT)
+  sourceKey       String
+  sourceType      String
+  backgroundKey   String
+  pageWidth       Float
+  pageHeight      Float
+  layout          Json
+  programmeId     String?
+  programme       Programme?     @relation(fields: [programmeId], references: [id])
+  /// null follows the institution default
+  qrEnabled       Boolean?
+  assetReferences Json           @default("[]")
+  createdById     String
+  approvedById    String?
+  approvedAt      DateTime?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
 
   certificates Certificate[]
   batches      Batch[]
 
   @@unique([familyId, version])
   @@index([labId, status])
+  @@index([programmeId])
 }
 
 model Certificate {
@@ -184,6 +192,7 @@ model Certificate {
   template          Template          @relation(fields: [templateId], references: [id])
   templateVersion   Int
   layoutSnapshot    Json
+  qrEnabled         Boolean           @default(true)
   fileKey           String?
   sha256            String?
   status            CertificateStatus @default(PENDING)
@@ -230,6 +239,8 @@ model Batch {
   sendEmail     Boolean     @default(false)
   createdAt     DateTime    @default(now())
   confirmedAt   DateTime?
+  /// fixed when the batch is confirmed
+  qrEnabled     Boolean?
   completedAt   DateTime?
 
   rows         BatchRow[]
@@ -287,4 +298,16 @@ model EmailDelivery {
 model Setting {
   key   String @id
   value Json
+}
+
+/// Public lookups. No visitor details are stored.
+model VerificationEvent {
+  id                String   @id @default(cuid())
+  certificateNumber String
+  labId             String?
+  result            String
+  createdAt         DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([labId, createdAt])
 }

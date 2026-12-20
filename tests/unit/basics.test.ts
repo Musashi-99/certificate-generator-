@@ -1,3 +1,4 @@
+import { buildRoster, rosterCsv } from "@/lib/roster";
 import { describe, expect, it } from "vitest";
 import { CERTIFICATE_NUMBER_PATTERN, generateCertificateNumber, verificationUrl } from "@/lib/certificate-number";
 import { formatDate, parseDate } from "@/lib/dates";
@@ -10,7 +11,7 @@ import { safeCell, toCsv } from "@/server/services/spreadsheet";
 
 describe("certificate numbers", () => {
   it("are formatted, unique and unambiguous", () => {
-    const numbers = new Set(Array.from({ length: 5000 }, () => generateCertificateNumber("IDC", 2026)));
+    const numbers = new Set(Array.from({ length: 5000 }, () => generateCertificateNumber("IEDC", 2026)));
     expect(numbers.size).toBe(5000);
     for (const n of numbers) {
       expect(n).toMatch(CERTIFICATE_NUMBER_PATTERN);
@@ -18,7 +19,7 @@ describe("certificate numbers", () => {
     }
   });
   it("builds the verification URL from the configured base only", () => {
-    expect(verificationUrl("https://c.example.edu/", "IDC-2026-ABCDEFGH")).toBe("https://c.example.edu/verify/IDC-2026-ABCDEFGH");
+    expect(verificationUrl("https://c.example.edu/", "IEDC-2026-ABCDEFGH")).toBe("https://c.example.edu/verify/IEDC-2026-ABCDEFGH");
   });
 });
 
@@ -84,5 +85,30 @@ describe("untrusted content", () => {
     expect(safeCell('=HYPERLINK("x")')).toBe('\'=HYPERLINK("x")');
     expect(toCsv([["+1", 'a"b']])).toContain('"\'+1","a""b"');
     expect(escapeHtml("<img src=x>")).toBe("&lt;img src=x&gt;");
+  });
+});
+
+describe("pasted student lists", () => {
+  it("applies shared values and finds emails", () => {
+    const { rows } = buildRoster("Arya Gupta\n\n Rohan M\tCSIT\trohan@example.edu\nSree, sree@example.edu", ["branch"], {
+      branch: "CSE",
+      start_date: "2026-05-18",
+      end_date: "2026-07-31",
+    });
+    expect(rows).toEqual([
+      ["Arya Gupta", "CSE", "", "", "2026-05-18", "2026-07-31"],
+      ["Rohan M", "CSIT", "rohan@example.edu", "", "2026-05-18", "2026-07-31"],
+      ["Sree", "CSE", "sree@example.edu", "", "2026-05-18", "2026-07-31"],
+    ]);
+  });
+
+  it("reads headed files and quotes values safely", () => {
+    const roster = buildRoster(
+      'name,branch,season,start_date,end_date,cert_id\nA B,"CSE, AI",Winter,15.12.2026,28.02.2027,1',
+      ["branch"],
+      {},
+    );
+    expect(roster.rows).toEqual([["A B", "CSE, AI", "", "Winter", "15.12.2026", "28.02.2027"]]);
+    expect(rosterCsv(roster).split("\r\n")[1]).toContain('"CSE, AI"');
   });
 });

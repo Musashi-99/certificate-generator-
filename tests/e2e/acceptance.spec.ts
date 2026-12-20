@@ -48,8 +48,8 @@ test("Scenario A: setup, single issuance and public verification", async () => {
 
   await admin.goto("/laboratories");
   for (const [name, code] of [
-    ["IDC Lab", "IDC"],
-    ["Color Lab", "CLR"],
+    ["IEDC Lab", "IEDC"],
+    ["Second Lab", "SEC"],
   ]) {
     await admin.getByLabel("Name").fill(name);
     await admin.getByLabel("Code").fill(code);
@@ -59,16 +59,16 @@ test("Scenario A: setup, single issuance and public verification", async () => {
 
   await admin.goto("/programmes");
   for (const programme of ["Summer Internship", "Winter Internship"]) {
-    await admin.getByLabel("Laboratory").selectOption({ label: "IDC Lab" });
+    await admin.getByLabel("Laboratory").selectOption({ label: "IEDC Lab" });
     await admin.getByLabel("Programme name").fill(programme);
     await admin.getByRole("button", { name: "Add programme" }).click();
     await expect(admin.getByRole("cell", { name: programme })).toBeVisible();
   }
 
   await admin.goto("/templates");
-  await admin.getByLabel("Laboratory").selectOption({ label: "IDC Lab" });
+  await admin.getByLabel("Laboratory").selectOption({ label: "IEDC Lab" });
   await admin.getByLabel("Template name").fill("Internship certificate");
-  await admin.getByLabel("File (PDF").setInputFiles(".e2e/template.pdf");
+  await admin.getByLabel("File or ZIP").setInputFiles(".e2e/template.pdf");
   await admin.getByRole("button", { name: "Upload template" }).click();
   await admin.waitForURL(/\/templates\/[a-z0-9]+$/);
 
@@ -119,13 +119,13 @@ test("Scenario A: setup, single issuance and public verification", async () => {
   await invite.getByLabel("Full name").fill("Prof Rao");
   await invite.getByLabel("Institutional email").fill("rao@example.test");
   await invite.getByLabel("Role").selectOption("PROFESSOR");
-  await invite.getByRole("group", { name: "Assigned laboratories" }).getByLabel("IDC Lab").check();
+  await invite.getByRole("group", { name: "Assigned laboratories" }).getByLabel("IEDC Lab").check();
   await invite.getByRole("button", { name: "Send invitation" }).click();
   const link = await invite.getByLabel("One-time link").inputValue();
   await setPasswordAndSignIn(professor, link, "rao@example.test");
   await accessible(professor);
 
-  await professor.getByRole("link", { name: "Issue Certificate" }).first().click();
+  await professor.goto("/issue");
   await professor.getByLabel("Template").selectOption({ index: 1 });
   await professor.getByLabel("Student full name").fill("Meera Krishnan");
   await professor.getByLabel("Programme / activity").selectOption({ label: "Summer Internship" });
@@ -137,7 +137,7 @@ test("Scenario A: setup, single issuance and public verification", async () => {
   await professor.getByRole("button", { name: "Issue Certificate" }).click();
   await professor.getByRole("button", { name: "Confirm and issue" }).click();
   certificateNumber = (await professor.getByRole("status").locator("strong").textContent())!;
-  expect(certificateNumber).toMatch(/^IDC-\d{4}-[A-Z0-9]{8}$/);
+  expect(certificateNumber).toMatch(/^IEDC-\d{4}-[A-Z0-9]{8}$/);
 
   const pdf = await downloadFrom(professor, "Download PDF");
   expect(pdf.name).toBe(`${certificateNumber}_Meera_Krishnan.pdf`);
@@ -182,7 +182,7 @@ test("Scenarios B and C: bulk generation of 100 rows with Winter Internship", as
   const zip = await downloadFrom(professor, "Download ZIP");
   expect(zip.bytes.readUInt16LE(zip.bytes.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06])) + 10)).toBe(95);
   const report = await downloadFrom(professor, "Results CSV");
-  expect(report.bytes.toString("utf8").match(/IDC-\d{4}-/g)).toHaveLength(95);
+  expect(report.bytes.toString("utf8").match(/IEDC-\d{4}-/g)).toHaveLength(95);
 
   await professor.goto("/certificates?q=Winter+Student+7");
   await professor.locator("tbody a").first().click();
@@ -190,6 +190,24 @@ test("Scenarios B and C: bulk generation of 100 rows with Winter Internship", as
   const pdf = await downloadFrom(professor, "Download PDF");
   const text = await pdfText(pdf.bytes);
   for (const value of ["Winter Internship", "01 December 2026", "15 January 2027"]) expect(text).toContain(value);
+});
+
+test("Make Certificates: paste names, one button, print all", async () => {
+  await professor.goto("/make");
+  await professor.getByLabel("Template").selectOption({ index: 1 });
+  await professor.getByLabel("Programme (Summer / Winter)").selectOption({ label: "Summer Internship" });
+  await professor.getByLabel("Batch name").fill("Summer Intern");
+  await professor.getByLabel("Start date").fill("2026-05-18");
+  await professor.getByLabel("End date").fill("2026-07-31");
+  await professor.getByLabel("Students, one per line").fill("Quick One\nQuick Two");
+  await accessible(professor);
+  await professor.getByRole("button", { name: "Make 2 certificates" }).click();
+  await expect(professor.getByRole("heading", { name: "2 certificates ready" })).toBeVisible({ timeout: 60_000 });
+  const href = await professor.getByRole("link", { name: "Print all" }).getAttribute("href");
+  const printed = await professor.request.get(href!);
+  expect(printed.headers()["content-type"]).toBe("application/pdf");
+  const text = await pdfText(await printed.body());
+  expect(text).toContain("Quick One");
 });
 
 test("Scenario D: revocation keeps history and changes the public result", async () => {
@@ -219,17 +237,17 @@ test("Scenario E: security boundaries", async () => {
   await expect(visitor).toHaveURL(/\/login$/);
 
   const labs = await (await admin.request.get("/api/labs")).json();
-  const colorLab = labs.find((l: { code: string }) => l.code === "CLR").id;
+  const otherLab = labs.find((l: { code: string }) => l.code === "SEC").id;
   const preview = await professor.request.post("/api/certificates/preview", {
     headers: { origin: "http://localhost:3101" },
-    data: { labId: colorLab, templateId: "x", programmeId: "x", studentName: "Cross Lab", startDate: "2026-01-01", endDate: "2026-02-01" },
+    data: { labId: otherLab, templateId: "x", programmeId: "x", studentName: "Cross Lab", startDate: "2026-01-01", endDate: "2026-02-01" },
   });
   expect(preview.status()).toBe(403);
   expect((await professor.request.get("/api/users")).status()).toBe(403);
   await professor.goto("/professors");
   await expect(professor.getByRole("heading", { name: "Access denied" })).toBeVisible();
 
-  await visitor.goto("/verify/IDC-2026-ZZZZZZZZ");
+  await visitor.goto("/verify/IEDC-2026-ZZZZZZZZ");
   await expect(visitor.getByRole("heading", { name: "Certificate not found" })).toBeVisible();
   const headers = (await visitor.request.get("/login")).headers();
   expect(headers["content-security-policy"]).toContain("frame-ancestors 'self'");

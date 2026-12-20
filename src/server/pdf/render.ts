@@ -1,3 +1,4 @@
+import { APP_NAME } from "@/lib/institution";
 import fontkit from "@pdf-lib/fontkit";
 import { PDFDocument, type PDFFont, type PDFPage, degrees, rgb } from "pdf-lib";
 import QRCode from "qrcode";
@@ -216,6 +217,6 @@ export async function renderCertificate(input: RenderInput): Promise<Buffer> {
   if (input.watermark) await drawWatermark(page, embed);
 
   doc.setTitle(input.title);
-  doc.setProducer("IDC | Color Lab Certificate Management");
+  doc.setProducer(APP_NAME);
   return Buffer.from(await doc.save());
 }

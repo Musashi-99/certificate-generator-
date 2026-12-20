@@ -1,5 +1,8 @@
 import Link from "next/link";
+import { verificationUrl } from "@/lib/certificate-number";
 import { fromDbDate } from "@/lib/dates";
+import { env } from "@/lib/env";
+import { CopyLinkButton } from "./copy-link-button";
 import { EmptyState, StatusBadge } from "./ui";
 
 type Row = {
@@ -28,6 +31,7 @@ export function CertificateTable({ rows }: { rows: Row[] }) {
             <th>Issue date</th>
             <th>Status</th>
             {withIssuer && <th>Issued by</th>}
+            <th>Verification</th>
           </tr>
         </thead>
         <tbody>
@@ -44,6 +48,11 @@ export function CertificateTable({ rows }: { rows: Row[] }) {
                 <StatusBadge status={r.status} />
               </td>
               {withIssuer && <td>{r.issuedByName}</td>}
+              <td>
+                {(r.status === "ISSUED" || r.status === "REVOKED") && (
+                  <CopyLinkButton url={verificationUrl(env.baseUrl, r.certificateNumber)} />
+                )}
+              </td>
             </tr>
           ))}
         </tbody>

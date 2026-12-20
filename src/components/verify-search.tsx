@@ -22,7 +22,7 @@ export function VerifySearch({ initial = "" }: { initial?: string }) {
         name="number"
         required
         className="input mono min-h-12 text-base uppercase"
-        placeholder="IDC-2026-XXXXXXXX"
+        placeholder="IEDC-2026-XXXXXXXX"
         value={number}
         onChange={(e) => setNumber(e.target.value)}
         maxLength={30}

@@ -105,6 +105,33 @@ export function fileResponse(body: BodyInit | Uint8Array, contentType: string, f
   });
 }
 
+/**
+ * A template can arrive as one file, a ZIP, or many files from a folder. `paths` holds the folder
+ * path of each `file` entry, in order.
+ */
+export async function readTemplateUpload(req: Request) {
+  const limit = env.maxUploadBytes * 5;
+  const oversized = () => new AppError(413, "TOO_LARGE", "The files are too large");
+  if (Number(req.headers.get("content-length") || 0) > limit + 1_000_000) throw oversized();
+  const form = await req.formData().catch(() => {
+    throw new AppError(400, "VALIDATION", "Expected a file upload");
+  });
+  const read = async (key: string) =>
+    Promise.all(
+      form
+        .getAll(key)
+        .filter((f): f is File => f instanceof File && f.size > 0)
+        .map(async (f) => ({ path: f.name, buffer: Buffer.from(await f.arrayBuffer()) })),
+    );
+  const [files, assets] = await Promise.all([read("file"), read("assets")]);
+  if (!files.length) throw new AppError(400, "VALIDATION", "Choose a file, folder or ZIP to upload");
+  if ([...files, ...assets].reduce((sum, f) => sum + f.buffer.length, 0) > limit) throw oversized();
+  const paths = form.getAll("paths").map(String);
+  if (paths.length === files.length) files.forEach((f, i) => (f.path = paths[i]));
+  const fields = Object.fromEntries([...form.entries()].filter(([, v]) => typeof v === "string")) as Record<string, string>;
+  return { files, assets: assets.map((a) => ({ name: a.path, buffer: a.buffer })), fields };
+}
+
 export async function readUpload(req: Request) {
   if (Number(req.headers.get("content-length") || 0) > env.maxUploadBytes + 100_000) {
     throw new AppError(413, "TOO_LARGE", "File is too large");

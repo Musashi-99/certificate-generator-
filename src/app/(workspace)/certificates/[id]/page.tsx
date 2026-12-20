@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ActionButton } from "@/components/action-button";
+import { CopyLinkButton } from "@/components/copy-link-button";
 import { RevokeButton } from "@/components/revoke-button";
 import { PageHeader, StatusBadge } from "@/components/ui";
 import { fromDbDate } from "@/lib/dates";
@@ -10,7 +11,7 @@ import { orDeny, pageActor } from "@/server/session";
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const actor = await pageActor();
   const { id } = await params;
-  const { certificate: c, issuedBy, revokedBy, history, canRevoke } = await orDeny(getCertificate(actor, id));
+  const { certificate: c, issuedBy, revokedBy, history, canRevoke, verificationUrl } = await orDeny(getCertificate(actor, id));
   const hasFile = Boolean(c.fileKey) && (c.status === "ISSUED" || c.status === "REVOKED");
   const when = (d: Date | null) => d?.toLocaleString("en-GB", { timeZone: env.timezone }) ?? "-";
   const details: [string, React.ReactNode][] = [
@@ -23,6 +24,13 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     ["Template", `${c.template.name} (version ${c.templateVersion})`],
     ["Issued by", issuedBy],
     ["Issued at", when(c.issuedAt)],
+    ["QR code on PDF", c.qrEnabled ? "Yes" : "No"],
+    [
+      "Verification link",
+      <span key="v" className="mono break-all">
+        {c.status === "ISSUED" || c.status === "REVOKED" ? verificationUrl : "-"}
+      </span>,
+    ],
     ...Object.entries(c.customFields as Record<string, string>).map(([k, v]) => [k.replace(/_/g, " "), v || "-"] as [string, string]),
     [
       "SHA-256 (integrity check, not a signature)",
@@ -46,6 +54,9 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           <Link className="btn" href={`/verify/${c.certificateNumber}`}>
             Public verification
           </Link>
+        )}
+        {(c.status === "ISSUED" || c.status === "REVOKED") && (
+          <CopyLinkButton url={verificationUrl} label="Copy Verification Link" className="btn" />
         )}
         {c.status === "ISSUED" && c.studentEmail && env.emailEnabled && (
           <ActionButton url={`/api/certificates/${c.id}/email`} label="Send by email" className="btn" success="Email queued" />

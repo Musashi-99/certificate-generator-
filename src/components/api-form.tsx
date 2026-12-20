@@ -8,11 +8,14 @@ import { useToast } from "./toast";
 export type FieldSpec = {
   name: string;
   label: string;
-  type?: "text" | "email" | "password" | "select" | "checkbox" | "checkboxes" | "file" | "textarea";
+  type?: "text" | "email" | "password" | "select" | "checkbox" | "checkboxes" | "file" | "textarea" | "hidden";
   options?: { value: string; label: string }[];
   required?: boolean;
   help?: string;
   accept?: string;
+  multiple?: boolean;
+  /** Picks a whole folder instead of files. */
+  directory?: boolean;
   defaultValue?: string | boolean | string[];
 };
 
@@ -47,7 +50,15 @@ export function ApiForm({ url, method = "POST", fields, submitLabel, success = "
       const form = new FormData();
       for (const [key, value] of Object.entries(values)) {
         if (value instanceof FileList) {
-          if (value[0]) form.set(key, value[0]);
+          // A folder picker is sent as more files, each with its path inside the folder.
+          const spec = fields.find((f) => f.name === key);
+          for (const file of value) {
+            if (key !== "file" && !spec?.directory) form.append(key, file);
+            else {
+              form.append("file", file);
+              form.append("paths", file.webkitRelativePath || file.name);
+            }
+          }
         } else form.set(key, String(value));
       }
       body = form;
@@ -73,6 +84,7 @@ export function ApiForm({ url, method = "POST", fields, submitLabel, success = "
     <form onSubmit={submit} className={inline ? "flex flex-wrap items-end gap-3" : "space-y-3"} noValidate={false}>
       {fields.map((f) => {
         const id = `${url}-${f.name}`.replace(/[^a-z0-9]+/gi, "-");
+        if (f.type === "hidden") return <input key={f.name} type="hidden" {...register(f.name)} />;
         if (f.type === "checkbox") {
           return (
             <label key={f.name} className="flex items-center gap-2">
@@ -119,7 +131,7 @@ export function ApiForm({ url, method = "POST", fields, submitLabel, success = "
             ) : f.type === "textarea" ? (
               <textarea rows={3} {...props} />
             ) : (
-              <input type={f.type ?? "text"} accept={f.accept} {...props} />
+              <input type={f.type ?? "text"} accept={f.accept} multiple={f.multiple} {...(f.directory ? { webkitdirectory: "" } : {})} {...props} />
             )}
             {f.help && (
               <p className="help" id={`${id}-help`}>

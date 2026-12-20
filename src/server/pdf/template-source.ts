@@ -2,7 +2,7 @@ import { PDFDocument } from "pdf-lib";
 import sharp from "sharp";
 import { badRequest } from "../errors";
 
-export type SourceType = "pdf" | "png" | "jpg" | "svg";
+export type SourceType = "pdf" | "png" | "jpg" | "svg" | "html";
 
 export function detectType(buffer: Buffer): SourceType | null {
   if (buffer.subarray(0, 5).toString("latin1") === "%PDF-") return "pdf";
@@ -13,6 +13,7 @@ export function detectType(buffer: Buffer): SourceType | null {
     .toString("utf8")
     .replace(/^\uFEFF/, "");
   if (/^\s*(<\?xml[\s\S]*?\?>\s*)?(<!--[\s\S]*?-->\s*)*<svg[\s>]/i.test(head)) return "svg";
+  if (/^\s*(<!--[\s\S]*?-->\s*)*(<!doctype html|<html[\s>])/i.test(head)) return "html";
   return null;
 }
 
@@ -45,7 +46,7 @@ async function imageToPdf(png: Buffer, width: number, height: number) {
 /** Turns an uploaded template into a clean one-page PDF. Artwork is not recoloured or redrawn. */
 export async function toBackground(buffer: Buffer) {
   const type = detectType(buffer);
-  if (!type) throw badRequest("Upload a PDF, PNG, JPG or SVG file");
+  if (!type) throw badRequest("Upload a PDF, PNG, JPG, SVG or HTML file");
 
   if (type === "pdf") {
     let source: PDFDocument;

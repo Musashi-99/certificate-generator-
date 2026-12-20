@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
+import { CopyLinkButton } from "./copy-link-button";
 import { Dialog } from "./dialog";
 import { Stepper } from "./stepper";
 import { StatusBadge } from "./ui";
@@ -13,9 +14,10 @@ type Row = {
   errors: string[];
   raw: Record<string, string | number>;
   data: { studentName?: string } | null;
-  certificate: { id: string; certificateNumber: string } | null;
+  certificate: { id: string; certificateNumber: string; verificationUrl: string } | null;
 };
 type Data = {
+  qr: { choosable: boolean; enabled: boolean };
   batch: {
     id: string;
     status: string;
@@ -43,6 +45,7 @@ export function BatchView({ id, emailEnabled }: { id: string; emailEnabled: bool
   const [remap, setRemap] = useState(false);
   const [includeDuplicates, setIncludeDuplicates] = useState(false);
   const [sendEmail, setSendEmail] = useState(false);
+  const [qr, setQr] = useState<boolean | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [filter, setFilter] = useState("all");
@@ -221,6 +224,12 @@ export function BatchView({ id, emailEnabled }: { id: string; emailEnabled: bool
                   Email certificates to students who have an address
                 </label>
               )}
+              {data.qr.choosable && (
+                <label className="mb-2 flex items-center gap-2">
+                  <input type="checkbox" checked={qr ?? data.qr.enabled} onChange={(e) => setQr(e.target.checked)} />
+                  Print a verification QR code on these certificates
+                </label>
+              )}
               <p className="mb-3">Invalid rows are not generated. Correct the spreadsheet and upload it again to include them.</p>
               <div className="flex flex-wrap gap-2">
                 <button
@@ -327,7 +336,12 @@ export function BatchView({ id, emailEnabled }: { id: string; emailEnabled: bool
                       </td>
                       <td>{r.errors.join("; ")}</td>
                       <td className="mono">
-                        {r.certificate && <Link href={`/certificates/${r.certificate.id}`}>{r.certificate.certificateNumber}</Link>}
+                        {r.certificate && (
+                          <span className="flex items-center gap-2">
+                            <Link href={`/certificates/${r.certificate.id}`}>{r.certificate.certificateNumber}</Link>
+                            <CopyLinkButton url={r.certificate.verificationUrl} />
+                          </span>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -351,7 +365,7 @@ export function BatchView({ id, emailEnabled }: { id: string; emailEnabled: bool
             type="button"
             className="btn btn-primary"
             disabled={busy}
-            onClick={() => act({ action: "confirm", includeDuplicates, sendEmail })}
+            onClick={() => act({ action: "confirm", includeDuplicates, sendEmail, qr })}
           >
             Confirm and generate
           </button>

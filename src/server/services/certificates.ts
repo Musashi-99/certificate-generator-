@@ -13,6 +13,7 @@ import { db } from "../db";
 import { AppError, badRequest, conflict, forbidden, notFound } from "../errors";
 import { log } from "../log";
 import { pdfToPng } from "../pdf/raster";
+import { resolveQr, withQr } from "../qr";
 import { renderCertificate, RenderError } from "../pdf/render";
 import { storage } from "../storage";
 
@@ -34,13 +35,15 @@ export const issueSchema = z.object({
   startDate: date,
   endDate: date,
   customFields: z.record(z.string(), z.string().trim().max(200)).default({}),
+  /** Overrides the QR setting; needs permission when it differs from the default. */
+  qr: z.boolean().optional(),
 });
 export type IssueInput = z.input<typeof issueSchema>;
 
 export const LEASE_MS = 90_000;
 
 /** Checks permission and business rules; used by preview, single issue and bulk rows. */
-export async function prepareIssue(actor: Actor, input: unknown) {
+export async function prepareIssue(actor: Actor, input: unknown, trustedQr = false) {
   const data = issueSchema.parse(input);
   requireLabAccess(actor, data.labId);
   const [lab, template, programme] = await Promise.all([
@@ -51,6 +54,7 @@ export async function prepareIssue(actor: Actor, input: unknown) {
   if (!lab?.active) throw badRequest("This laboratory is not active");
   if (!template || template.labId !== lab.id) throw badRequest("The template does not belong to this laboratory");
   if (!programme || programme.labId !== lab.id || !programme.active) throw badRequest("The programme is not available in this laboratory");
+  if (template.programmeId && template.programmeId !== programme.id) throw badRequest("This template is not assigned to that programme");
   if (data.endDate < data.startDate) throw badRequest("End date cannot be before start date");
 
   const layout = layoutSchema.parse(template.layout);
@@ -60,7 +64,8 @@ export async function prepareIssue(actor: Actor, input: unknown) {
     if (field.required && !value) throw badRequest(`${field.label} is required`);
     customFields[field.key] = value;
   }
-  return { data: { ...data, customFields }, lab, template, programme, layout };
+  const qrEnabled = await resolveQr(actor, template, layout, data.qr, trustedQr);
+  return { data: { ...data, customFields }, lab, template, programme, layout, qrEnabled };
 }
 
 function renderValues(c: {
@@ -87,11 +92,11 @@ function renderValues(c: {
 
 /** Watermarked PNG of exactly what would be issued. No record or certificate number is created. */
 export async function previewCertificate(actor: Actor, input: unknown) {
-  const { data, lab, template, programme, layout } = await prepareIssue(actor, input);
+  const { data, lab, template, programme, layout, qrEnabled } = await prepareIssue(actor, input);
   if (template.status !== "ACTIVE") throw badRequest("The template is not active");
   const pdf = await renderCertificate({
     background: await storage().get(template.backgroundKey),
-    layout,
+    layout: withQr(layout, qrEnabled),
     values: renderValues({
       ...data,
       certificateNumber: "PREVIEW-ONLY",
@@ -112,6 +117,7 @@ function sameRequest(c: Certificate, data: z.output<typeof issueSchema>) {
     c.templateId === data.templateId &&
     c.programmeId === data.programmeId &&
     c.studentName === data.studentName &&
+    (data.qr === undefined || c.qrEnabled === data.qr) &&
     (c.studentEmail ?? "") === data.studentEmail &&
     fromDbDate(c.startDate) === data.startDate &&
     fromDbDate(c.endDate) === data.endDate &&
@@ -125,7 +131,7 @@ async function reserve(actor: Actor, input: unknown, idempotencyKey: string, bat
   const existing = await db.certificate.findUnique({ where: { idempotencyKey } });
   if (existing?.status === "ISSUED" || existing?.status === "REVOKED") return existing;
   // Also applies to retries: permissions and business rules may have changed since the first attempt.
-  const { data, lab, template, programme, layout } = await prepareIssue(actor, input);
+  const { data, lab, template, programme, layout, qrEnabled } = await prepareIssue(actor, input, Boolean(batchId));
   // A batch keeps the version it was validated against even if a newer one is activated mid-run.
   if (template.status !== "ACTIVE" && !(batchId && template.approvedAt)) throw badRequest("The template is not active");
   if (existing) return existing;
@@ -148,6 +154,7 @@ async function reserve(actor: Actor, input: unknown, idempotencyKey: string, bat
           customFields: data.customFields,
           templateId: template.id,
           templateVersion: template.version,
+          qrEnabled,
           layoutSnapshot: { ...layout, labName: lab.name, page: { width: template.pageWidth, height: template.pageHeight } },
           issuedById: actor.id,
           batchId,
@@ -167,7 +174,7 @@ async function generate(certificate: Certificate, lockToken: string) {
   const snapshot = certificate.layoutSnapshot as unknown as Layout & { labName: string };
   const pdf = await renderCertificate({
     background: await storage().get(template.backgroundKey),
-    layout: snapshot,
+    layout: withQr(snapshot, certificate.qrEnabled),
     values: renderValues({
       studentName: certificate.studentName,
       certificateNumber: certificate.certificateNumber,
@@ -273,6 +280,7 @@ export async function getCertificate(actor: Actor, id: string) {
     certificate,
     issuedBy: name(certificate.issuedById),
     revokedBy: name(certificate.revokedById),
+    verificationUrl: verificationUrl(env.baseUrl, certificate.certificateNumber),
     history,
     canRevoke: certificate.status === "ISSUED" && canRevoke(actor, certificate),
   };
