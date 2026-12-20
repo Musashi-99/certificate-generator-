@@ -34,10 +34,17 @@ export function assertAssets(assets: Asset[]) {
   }
 }
 
-/** Page size in points from <meta name="certificate-size" content="842x595">, else A4 landscape. */
-function pageSize(html: string) {
-  const match = /<meta\s+name=["']certificate-size["']\s+content=["']\s*(\d{3,4})\s*x\s*(\d{3,4})\s*["']/i.exec(html);
-  const [width, height] = match ? [Number(match[1]), Number(match[2])] : [842, 595];
+const POINTS: Record<string, number> = { px: PX_TO_PT, pt: 1, mm: 72 / 25.4, cm: 72 / 2.54, in: 72 };
+
+/**
+ * Page size in points from <meta name="certificate-size" content="842x595">, else from a CSS
+ * `@page { size: 960px 675px }` rule, else A4 landscape.
+ */
+function pageSize(html: string, styles: string[]) {
+  const meta = /<meta\s+name=["']certificate-size["']\s+content=["']\s*(\d{3,4})\s*x\s*(\d{3,4})\s*["']/i.exec(html);
+  const css = /@page[^{}]*\{[^}]*?\bsize\s*:\s*([\d.]+)(px|pt|mm|cm|in)\s+([\d.]+)(px|pt|mm|cm|in)/i.exec([html, ...styles].join("\n"));
+  const points = (value: string, unit: string) => Math.round(Number(value) * POINTS[unit.toLowerCase()] * 100) / 100;
+  const [width, height] = meta ? [Number(meta[1]), Number(meta[2])] : css ? [points(css[1], css[2]), points(css[3], css[4])] : [842, 595];
   if (Math.min(width, height) < 200 || Math.max(width, height) > 2000) {
     throw badRequest("The page size must be between 200 and 2000 points");
   }
@@ -137,8 +144,8 @@ function markPlaceholders() {
 export async function renderHtmlTemplate(source: Buffer, assets: Asset[]) {
   assertAssets(assets);
   const html = source.toString("utf8");
-  const size = pageSize(html);
   const styles = assets.filter((a) => /\.(css|svg)$/i.test(a.name)).map((a) => a.buffer.toString("utf8"));
+  const size = pageSize(html, styles);
   if ([html, ...styles].some((text) => REMOTE.test(text))) {
     throw badRequest("The template loads files from the internet. Upload them as assets instead.");
   }

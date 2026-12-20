@@ -16,7 +16,13 @@ import { withQr } from "../qr";
 import { getSettings } from "../settings";
 import { storage } from "../storage";
 
-const CONTENT_TYPES = { pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", svg: "image/svg+xml", html: "application/octet-stream" };
+const CONTENT_TYPES = {
+  pdf: "application/pdf",
+  png: "image/png",
+  jpg: "image/jpeg",
+  svg: "image/svg+xml",
+  html: "application/octet-stream",
+};
 type AssetReference = { name: string; key: string };
 
 export async function getTemplate(actor: Actor, id: string): Promise<Template> {
@@ -27,7 +33,10 @@ export async function getTemplate(actor: Actor, id: string): Promise<Template> {
   return template;
 }
 
-export function listTemplates(actor: Actor, filter: { labId?: string; programmeId?: string; status?: "DRAFT" | "ACTIVE" | "INACTIVE" | "ARCHIVED" } = {}) {
+export function listTemplates(
+  actor: Actor,
+  filter: { labId?: string; programmeId?: string; status?: "DRAFT" | "ACTIVE" | "INACTIVE" | "ARCHIVED" } = {},
+) {
   return db.template.findMany({
     where: {
       AND: [labScope(actor), filter.labId ? { labId: filter.labId } : {}, filter.programmeId ? { programmeId: filter.programmeId } : {}],

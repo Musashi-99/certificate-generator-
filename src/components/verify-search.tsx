@@ -21,14 +21,14 @@ export function VerifySearch({ initial = "" }: { initial?: string }) {
         id="number"
         name="number"
         required
-        className="input mono min-h-12 text-base uppercase"
+        className="input mono min-h-13 uppercase"
         placeholder="IEDC-2026-XXXXXXXX"
         value={number}
         onChange={(e) => setNumber(e.target.value)}
         maxLength={30}
         autoComplete="off"
       />
-      <button className="btn btn-primary min-h-12 px-6">Verify</button>
+      <button className="btn btn-primary btn-lg">Verify</button>
     </form>
   );
 }

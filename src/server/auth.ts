@@ -12,6 +12,14 @@ export const SESSION_HOURS = 12;
 
 export const passwordSchema = z.string().min(12, "Use at least 12 characters").max(200);
 
+export const loginIdSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .min(3, "Use at least 3 characters")
+  .max(200)
+  .regex(/^\S+$/, "The ID cannot contain spaces");
+
 export const sha256 = (value: string | Buffer | Uint8Array) => createHash("sha256").update(value).digest("hex");
 const newToken = () => randomBytes(32).toString("base64url");
 
@@ -24,7 +32,7 @@ export async function login(email: string, password: string) {
   dummyHash ??= hashPassword(newToken());
   const ok = await verify(user?.passwordHash ?? (await dummyHash), password);
   if (!user || !ok || user.status !== "ACTIVE") {
-    throw new AppError(401, "BAD_CREDENTIALS", "Email or password is incorrect");
+    throw new AppError(401, "BAD_CREDENTIALS", "ID or password is incorrect");
   }
   const token = newToken();
   const expiresAt = new Date(Date.now() + SESSION_HOURS * 3600_000);

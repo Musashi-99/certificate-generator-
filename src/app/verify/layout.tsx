@@ -8,9 +8,11 @@ export default async function VerifyLayout({ children }: { children: React.React
     () => "Certificate verification",
   );
   return (
-    <main className="mx-auto max-w-xl px-4 py-12">
-      <p className="mb-6 text-center font-semibold">{name}</p>
-      {children}
-    </main>
+    <div className="min-h-screen">
+      <div className="navy-surface px-4 pt-12 pb-28 text-center text-white">
+        <p className="mx-auto max-w-xl font-display text-xl font-semibold">{name}</p>
+      </div>
+      <main className="mx-auto -mt-20 max-w-xl animate-rise px-4 pb-12">{children}</main>
+    </div>
   );
 }

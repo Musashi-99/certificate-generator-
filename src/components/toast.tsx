@@ -15,7 +15,11 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     <ToastContext.Provider value={show}>
       {children}
       <div aria-live="polite" className="fixed right-4 bottom-4 z-50 max-w-sm">
-        {toast && <div className={`alert shadow-lg ${toast.kind === "error" ? "alert-error" : "alert-success"}`}>{toast.message}</div>}
+        {toast && (
+          <div className={`alert animate-rise shadow-lift ${toast.kind === "error" ? "alert-error" : "alert-success"}`}>
+            {toast.message}
+          </div>
+        )}
       </div>
     </ToastContext.Provider>
   );

@@ -1,3 +1,4 @@
+import { AccountForms } from "@/components/account-forms";
 import { ApiForm } from "@/components/api-form";
 import { PageHeader } from "@/components/ui";
 import { env } from "@/lib/env";
@@ -5,7 +6,7 @@ import { getSettings } from "@/server/settings";
 import { pageActor } from "@/server/session";
 
 export default async function Page() {
-  await pageActor("SUPER_ADMIN");
+  const actor = await pageActor("SUPER_ADMIN");
   const settings = await getSettings();
   return (
     <>
@@ -63,6 +64,7 @@ export default async function Page() {
             </div>
           </dl>
         </section>
+        <AccountForms loginId={actor.email} canChangeId />
       </div>
     </>
   );

@@ -7,7 +7,7 @@ export function Stepper({ current }: { current: number }) {
         <li
           key={step}
           aria-current={i === current ? "step" : undefined}
-          className={`rounded-full border px-3 py-1 text-xs font-semibold ${i === current ? "border-primary bg-primary-soft" : "border-border bg-surface"}`}
+          className={`rounded-full border px-4 py-2 text-sm font-semibold ${i === current ? "border-primary bg-primary-soft" : "border-border bg-surface"}`}
         >
           {i + 1}. {step}
           {i < current ? " ✓" : ""}

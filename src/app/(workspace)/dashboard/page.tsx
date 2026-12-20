@@ -20,7 +20,7 @@ export default async function Page() {
           <FilePlus2 aria-hidden className="size-4" />
           Issue Certificate
         </Link>
-        <Link className="btn btn-primary" href="/bulk">
+        <Link className="btn" href="/bulk">
           <FileStack aria-hidden className="size-4" />
           Bulk Generate
         </Link>

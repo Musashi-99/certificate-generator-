@@ -25,7 +25,7 @@ async function setPasswordAndSignIn(page: Page, link: string, email: string) {
   await page.getByLabel("Confirm password").fill(PASSWORD);
   await page.getByRole("button", { name: "Save password" }).click();
   await page.getByRole("status").getByRole("link", { name: "Sign in" }).click();
-  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("ID or email").fill(email);
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.waitForURL("**/dashboard");

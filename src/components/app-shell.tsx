@@ -84,16 +84,21 @@ export function AppShell({
         Skip to content
       </a>
       <aside
-        className={`${open ? "block" : "hidden"} fixed inset-y-0 left-0 z-40 w-60 overflow-y-auto border-r border-border bg-surface p-3 lg:sticky lg:top-0 lg:block lg:h-screen`}
+        className={`${open ? "block" : "hidden"} fixed inset-y-0 left-0 z-40 navy-surface w-68 overflow-y-auto p-4 text-white shadow-lift lg:shadow-none lg:sticky lg:top-0 lg:block lg:h-screen`}
       >
-        <div className="mb-4 flex items-center justify-between px-2 py-2">
-          <span className="flex items-center gap-2 font-semibold">
-            <span aria-hidden className="grid size-9 place-items-center rounded-xl bg-[#c2461a] text-white">
+        <div className="mb-6 flex items-center justify-between border-b border-white/10 px-1 pt-1 pb-5">
+          <span className="flex items-center gap-3 font-semibold">
+            <span aria-hidden className="brand-mark">
               IE
             </span>
             {SHORT_NAME}
           </span>
-          <button type="button" className="btn btn-ghost btn-sm lg:hidden" aria-label="Close menu" onClick={() => setOpen(false)}>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm text-white hover:bg-white/10 lg:hidden"
+            aria-label="Close menu"
+            onClick={() => setOpen(false)}
+          >
             <X className="size-4" />
           </button>
         </div>
@@ -106,9 +111,9 @@ export function AppShell({
                 href={href}
                 onClick={() => setOpen(false)}
                 aria-current={active ? "page" : undefined}
-                className={`mb-0.5 flex items-center gap-3 rounded-[10px] px-3 py-2.5 no-underline ${active ? "bg-primary-soft font-semibold" : "text-ink-muted hover:bg-surface-muted"}`}
+                className={`relative mb-1 flex min-h-11 items-center gap-3 rounded-xl px-3.5 py-2 no-underline transition-colors ${active ? "bg-white/12 font-semibold text-white before:absolute before:inset-y-2.5 before:left-0 before:w-1 before:rounded-full before:bg-accent" : "text-white/75 hover:bg-white/7 hover:text-white"}`}
               >
-                <Icon aria-hidden className={`size-4 ${active ? "text-primary" : ""}`} />
+                <Icon aria-hidden className={`size-5 shrink-0 ${active ? "text-accent" : ""}`} />
                 {label}
               </Link>
             );
@@ -116,7 +121,7 @@ export function AppShell({
         </nav>
       </aside>
       <div className="min-w-0 flex-1">
-        <header className="flex h-[70px] items-center justify-between gap-3 border-b border-border bg-surface px-4 md:px-8">
+        <header className="sticky top-0 z-30 flex h-18 items-center justify-between gap-3 border-b border-border bg-surface/85 px-4 backdrop-blur-md md:px-8">
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -127,20 +132,20 @@ export function AppShell({
             >
               <Menu className="size-5" />
             </button>
-            <span className="font-semibold">{current?.label ?? "Workspace"}</span>
+            <span className="font-display text-lg font-semibold">{current?.label ?? "Workspace"}</span>
           </div>
           <div className="flex items-center gap-2">
             {attention > 0 && (
-              <Link href="/batches" className="alert alert-warning py-1 text-xs no-underline">
+              <Link href="/batches" className="alert alert-warning py-1.5 text-sm font-semibold no-underline">
                 {attention} need attention
               </Link>
             )}
             <details className="relative">
               <summary className="btn btn-ghost list-none">
                 <UserCircle aria-hidden className="size-5" />
-                <span className="max-w-40 truncate">{user.name}</span>
+                <span className="sr-only max-w-40 truncate sm:not-sr-only">{user.name}</span>
               </summary>
-              <div className="absolute right-0 z-30 mt-1 w-64 rounded-xl border border-border bg-surface p-3 shadow-lg">
+              <div className="absolute right-0 z-30 mt-1 w-72 animate-rise rounded-2xl border border-border bg-surface p-4 shadow-lift">
                 <p className="font-semibold">{user.name}</p>
                 <p className="text-xs text-ink-muted">{user.role.replace("_", " ").toLowerCase()}</p>
                 <p className="help mb-2">
@@ -157,7 +162,7 @@ export function AppShell({
             </details>
           </div>
         </header>
-        <main id="content" className="mx-auto max-w-[1440px] p-4 md:p-5 lg:p-8">
+        <main id="content" className="mx-auto max-w-[1440px] p-4 *:animate-rise md:p-6 lg:p-10">
           {children}
         </main>
       </div>

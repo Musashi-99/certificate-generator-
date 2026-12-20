@@ -16,7 +16,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ l
       <PageHeader title="Template library" />
       <section className="card mb-4">
         <h3 className="mb-1">Upload a template</h3>
-        <p className="help mb-3">Use only artwork the institution has supplied. Choose a ZIP, a folder, or one or more files; the template and the images, styles and fonts it uses are picked out automatically. A one-page PDF gives the best print quality.</p>
+        <p className="help mb-3">
+          Use only artwork the institution has supplied. Choose a ZIP, a folder, or one or more files; the template and the images, styles
+          and fonts it uses are picked out automatically. A one-page PDF gives the best print quality.
+        </p>
         <ApiForm
           url="/api/templates"
           transform="upload"
@@ -33,7 +36,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ l
               options: labs.map((l) => ({ value: l.id, label: l.name })),
             },
             { name: "name", label: "Template name", required: true },
-            { name: "file", label: "File or ZIP (PDF, PNG, JPG, SVG, HTML)", type: "file", multiple: true, accept: ".zip,.pdf,.png,.jpg,.jpeg,.svg,.html,.htm,.css,.woff,.woff2,.ttf,.otf" },
+            {
+              name: "file",
+              label: "File or ZIP (PDF, PNG, JPG, SVG, HTML)",
+              type: "file",
+              multiple: true,
+              accept: ".zip,.pdf,.png,.jpg,.jpeg,.svg,.html,.htm,.css,.woff,.woff2,.ttf,.otf",
+            },
             { name: "folder", label: "…or a folder", type: "file", directory: true },
           ]}
         />
@@ -81,7 +90,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ l
                 <StatusBadge status={t.status} />
               </div>
               <p className="help mb-3">
-                {t.lab.name} · {t.programme?.name ?? "All programmes"} · version {t.version} · updated {t.updatedAt.toLocaleDateString("en-GB", { timeZone: env.timezone })}
+                {t.lab.name} · {t.programme?.name ?? "All programmes"} · version {t.version} · updated{" "}
+                {t.updatedAt.toLocaleDateString("en-GB", { timeZone: env.timezone })}
               </p>
               <div className="flex flex-wrap gap-2">
                 <Link className="btn btn-sm" href={`/templates/${t.id}`}>

@@ -81,7 +81,7 @@ export function ApiForm({ url, method = "POST", fields, submitLabel, success = "
   });
 
   return (
-    <form onSubmit={submit} className={inline ? "flex flex-wrap items-end gap-3" : "space-y-3"} noValidate={false}>
+    <form onSubmit={submit} className={inline ? "flex flex-wrap items-start gap-3" : "space-y-3"} noValidate={false}>
       {fields.map((f) => {
         const id = `${url}-${f.name}`.replace(/[^a-z0-9]+/gi, "-");
         if (f.type === "hidden") return <input key={f.name} type="hidden" {...register(f.name)} />;
@@ -131,7 +131,13 @@ export function ApiForm({ url, method = "POST", fields, submitLabel, success = "
             ) : f.type === "textarea" ? (
               <textarea rows={3} {...props} />
             ) : (
-              <input type={f.type ?? "text"} accept={f.accept} multiple={f.multiple} {...(f.directory ? { webkitdirectory: "" } : {})} {...props} />
+              <input
+                type={f.type ?? "text"}
+                accept={f.accept}
+                multiple={f.multiple}
+                {...(f.directory ? { webkitdirectory: "" } : {})}
+                {...props}
+              />
             )}
             {f.help && (
               <p className="help" id={`${id}-help`}>
@@ -152,7 +158,7 @@ export function ApiForm({ url, method = "POST", fields, submitLabel, success = "
           <input className="input mono" readOnly value={link} aria-label="One-time link" onFocus={(e) => e.target.select()} />
         </div>
       )}
-      <button className="btn btn-primary" disabled={formState.isSubmitting}>
+      <button className={`btn btn-primary ${inline ? "mt-7 min-h-12" : ""}`} disabled={formState.isSubmitting}>
         {formState.isSubmitting ? "Working…" : submitLabel}
       </button>
     </form>

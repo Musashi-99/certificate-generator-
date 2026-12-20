@@ -1,7 +1,15 @@
 "use client";
 import { useToast } from "./toast";
 
-export function CopyLinkButton({ url, label = "Copy link", className = "btn btn-sm" }: { url: string; label?: string; className?: string }) {
+export function CopyLinkButton({
+  url,
+  label = "Copy link",
+  className = "btn btn-sm",
+}: {
+  url: string;
+  label?: string;
+  className?: string;
+}) {
   const toast = useToast();
   async function copy() {
     try {

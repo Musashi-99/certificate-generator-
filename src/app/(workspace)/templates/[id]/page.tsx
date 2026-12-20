@@ -87,7 +87,13 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
             redirect="/templates/{id}"
             fields={[
               { name: "replaces", label: "", type: "hidden", defaultValue: id },
-              { name: "file", label: "New file, ZIP or changed files", type: "file", multiple: true, accept: ".zip,.pdf,.png,.jpg,.jpeg,.svg,.html,.htm,.css,.woff,.woff2,.ttf,.otf" },
+              {
+                name: "file",
+                label: "New file, ZIP or changed files",
+                type: "file",
+                multiple: true,
+                accept: ".zip,.pdf,.png,.jpg,.jpeg,.svg,.html,.htm,.css,.woff,.woff2,.ttf,.otf",
+              },
               { name: "folder", label: "…or a folder", type: "file", directory: true },
             ]}
           />

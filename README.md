@@ -67,7 +67,7 @@ npm run dev
 npm run worker
 ```
 
-Open [http://localhost:3100](http://localhost:3100). Open the one-time link printed by `bootstrap-admin` to set the administrator password. There are no default accounts or passwords, and there is no public sign-up.
+Open [http://localhost:3100](http://localhost:3100). Open the one-time link printed by `bootstrap-admin` to set the administrator password. Alternatively, `npm run default-admin` creates a Super Administrator with ID `admin` and password `12345678`; change both under Account settings right after the first sign-in, and do not leave them on a server others can reach. No account is created automatically, and there is no public sign-up.
 
 `npm run worker` is needed in a second terminal for bulk generation and email.
 

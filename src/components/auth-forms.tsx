@@ -1,4 +1,5 @@
 "use client";
+import { Eye, EyeOff, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { api } from "./api";
@@ -21,14 +22,39 @@ function useSubmit(action: (form: FormData) => Promise<void>) {
   return { error, busy, onSubmit };
 }
 
-const Field = ({ name, label, type, autoComplete }: { name: string; label: string; type: string; autoComplete: string }) => (
-  <div>
-    <label className="label" htmlFor={name}>
-      {label}
-    </label>
-    <input className="input" id={name} name={name} type={type} autoComplete={autoComplete} required />
-  </div>
-);
+function Field({ name, label, type, autoComplete }: { name: string; label: string; type: string; autoComplete: string }) {
+  const [revealed, setRevealed] = useState(false);
+  const secret = type === "password";
+  return (
+    <div>
+      <label className="label" htmlFor={name}>
+        {label}
+      </label>
+      <div className="relative">
+        <input
+          className={`input ${secret ? "pr-13" : ""}`}
+          id={name}
+          name={name}
+          type={secret && revealed ? "text" : type}
+          autoComplete={autoComplete}
+          required
+        />
+        {secret && (
+          <button
+            type="button"
+            className="absolute inset-y-0 right-1 my-auto grid size-10 cursor-pointer place-items-center rounded-lg text-ink-muted hover:bg-surface-muted"
+            aria-label="Reveal characters"
+            aria-pressed={revealed}
+            aria-controls={name}
+            onClick={() => setRevealed(!revealed)}
+          >
+            {revealed ? <EyeOff aria-hidden className="size-5" /> : <Eye aria-hidden className="size-5" />}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
 
 export function LoginForm() {
   const { error, busy, onSubmit } = useSubmit(async (form) => {
@@ -36,22 +62,31 @@ export function LoginForm() {
     window.location.href = "/dashboard";
   });
   return (
-    <form method="post" onSubmit={onSubmit} className="space-y-3">
-      <h1>Sign in</h1>
-      <Field name="email" label="Email" type="email" autoComplete="username" />
+    <form method="post" onSubmit={onSubmit} className="space-y-4">
+      <div className="mb-6">
+        <h1>Sign in</h1>
+        <p className="mt-1 text-ink-muted">Welcome back. Use your ID or institutional email.</p>
+      </div>
+      <Field name="email" label="ID or email" type="text" autoComplete="username" />
       <Field name="password" label="Password" type="password" autoComplete="current-password" />
+      <p className="text-right text-sm">
+        <Link href="/forgot-password">Forgot password?</Link>
+      </p>
       {error && (
         <p role="alert" className="alert alert-error">
           {error}
         </p>
       )}
-      <button className="btn btn-primary w-full" disabled={busy}>
+      <button className="btn btn-primary btn-lg w-full" disabled={busy}>
         {busy ? "Signing in…" : "Sign in"}
       </button>
-      <p className="help">
-        <Link href="/forgot-password">Forgot password?</Link> · Accounts are created by invitation. ·{" "}
-        <Link href="/verify">Verify a certificate</Link>
-      </p>
+      <div className="border-t border-border pt-5">
+        <Link href="/verify" className="btn btn-lg w-full">
+          <ShieldCheck aria-hidden className="size-5" />
+          Verify a certificate
+        </Link>
+        <p className="help text-center">Accounts are created by invitation.</p>
+      </div>
     </form>
   );
 }
@@ -63,7 +98,7 @@ export function ForgotForm() {
     setSent(result.emailEnabled);
   });
   return (
-    <form method="post" onSubmit={onSubmit} className="space-y-3">
+    <form method="post" onSubmit={onSubmit} className="space-y-4">
       <h1>Reset password</h1>
       {sent !== null ? (
         <p role="status" className="alert alert-success">
@@ -79,7 +114,7 @@ export function ForgotForm() {
               {error}
             </p>
           )}
-          <button className="btn btn-primary w-full" disabled={busy}>
+          <button className="btn btn-primary btn-lg w-full" disabled={busy}>
             Send reset link
           </button>
         </>
@@ -99,7 +134,7 @@ export function SetPasswordForm() {
     setDone(true);
   });
   return (
-    <form method="post" onSubmit={onSubmit} className="space-y-3">
+    <form method="post" onSubmit={onSubmit} className="space-y-4">
       <h1>Set your password</h1>
       {done ? (
         <p role="status" className="alert alert-success">
@@ -114,7 +149,7 @@ export function SetPasswordForm() {
               {error}
             </p>
           )}
-          <button className="btn btn-primary w-full" disabled={busy}>
+          <button className="btn btn-primary btn-lg w-full" disabled={busy}>
             Save password
           </button>
         </>

@@ -31,8 +31,8 @@ const ICON_COLOURS: Record<string, string> = {
 export function StatusBadge({ status }: { status: string }) {
   const [tone, Icon] = TONES[status] ?? ["bg-surface-muted", Circle];
   return (
-    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${tone}`}>
-      <Icon aria-hidden className={`size-3 ${ICON_COLOURS[tone] ?? "text-ink-muted"}`} />
+    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap ${tone}`}>
+      <Icon aria-hidden className={`size-3.5 ${ICON_COLOURS[tone] ?? "text-ink-muted"}`} />
       {status.charAt(0) + status.slice(1).toLowerCase().replace(/_/g, " ")}
     </span>
   );
@@ -40,10 +40,10 @@ export function StatusBadge({ status }: { status: string }) {
 
 export function PageHeader({ title, description, children }: { title: string; description?: string; children?: React.ReactNode }) {
   return (
-    <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+    <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
       <div>
         <h1>{title}</h1>
-        {description && <p className="text-ink-muted">{description}</p>}
+        {description && <p className="mt-1 text-ink-muted">{description}</p>}
       </div>
       {children && <div className="flex flex-wrap gap-2">{children}</div>}
     </div>
@@ -62,15 +62,18 @@ export function EmptyState({ title, children }: { title: string; children?: Reac
 export function MetricCard({ label, value, href }: { label: string; value: number; href?: string }) {
   const body = (
     <>
-      <p className="text-ink-muted">{label}</p>
-      <p className="text-[30px] leading-9 font-[650] tabular-nums">{value}</p>
+      <p className="text-sm font-medium text-ink-muted">{label}</p>
+      <p className="mt-2 font-display text-[2.5rem] leading-none font-semibold tabular-nums">{value}</p>
     </>
   );
   return href ? (
-    <a href={href} className="card block no-underline hover:border-primary">
+    <a
+      href={href}
+      className="card block border-t-4 border-t-primary no-underline transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lift"
+    >
       {body}
     </a>
   ) : (
-    <div className="card">{body}</div>
+    <div className="card border-t-4 border-t-navy">{body}</div>
   );
 }

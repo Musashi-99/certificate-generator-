@@ -31,7 +31,8 @@ export const updateUserSchema = z.object({
 
 async function deliverLink(email: string, name: string, path: string, subject: string) {
   const link = `${env.baseUrl}${path}`;
-  if (!env.emailEnabled) return { link, emailed: false };
+  // A plain login ID such as "admin" has no mailbox.
+  if (!env.emailEnabled || !email.includes("@")) return { link, emailed: false };
   try {
     await sendMail({
       to: email,

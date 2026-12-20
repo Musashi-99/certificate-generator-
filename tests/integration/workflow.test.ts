@@ -652,7 +652,8 @@ describe("HTML templates, optional QR and assignment", () => {
     await setTemplateOptions(admin, html, { programmeId: ids.winter, qrEnabled: null });
     await expect(issue({ templateId: html })).rejects.toThrow(/not assigned to that programme/);
     await expect(issue({ templateId: html, programmeId: ids.winter })).resolves.toMatchObject({ status: "ISSUED" });
-    const csv = "student_name,programme_name,start_date,end_date\nA Person,Summer Internship,2026-05-18,2026-07-31\nB Person,Winter Internship,2026-12-01,2027-01-15";
+    const csv =
+      "student_name,programme_name,start_date,end_date\nA Person,Summer Internship,2026-05-18,2026-07-31\nB Person,Winter Internship,2026-12-01,2027-01-15";
     const batch = await createBatch(professor, { labId: ids.iedc, templateId: html, buffer: Buffer.from(csv), fileName: "p.csv" });
     expect(await validateBatch(professor, batch.id, batch.mapping)).toMatchObject({ validRows: 1, invalidRows: 1 });
     await expect(confirmBatch(professor, batch.id, { includeDuplicates: false, sendEmail: false, qr: false })).rejects.toMatchObject({

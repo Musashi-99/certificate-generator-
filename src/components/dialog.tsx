@@ -25,7 +25,7 @@ export function Dialog({
       ref={ref}
       onClose={onClose}
       aria-label={title}
-      className={`m-auto rounded-2xl border border-border p-6 text-ink backdrop:bg-black/40 ${wide ? "w-[min(960px,95vw)]" : "w-[min(480px,95vw)]"}`}
+      className={`m-auto animate-rise rounded-2xl border border-border p-7 text-ink shadow-lift backdrop:bg-navy-deep/55 backdrop:backdrop-blur-sm ${wide ? "w-[min(960px,95vw)]" : "w-[min(480px,95vw)]"}`}
     >
       {open && (
         <>

@@ -1,5 +1,6 @@
 import { APP_NAME } from "@/lib/institution";
-import "@fontsource-variable/inter";
+import "@fontsource-variable/figtree";
+import "@fontsource-variable/fraunces";
 import type { Metadata } from "next";
 import { ToastProvider } from "@/components/toast";
 import "./globals.css";

@@ -57,6 +57,8 @@ describe("template packages", () => {
     const { fields } = template.layout as { fields: { key: string; text?: string; width: number; font: string }[] };
     expect(fields.map((f) => f.key).sort()).toEqual(["certificate_number", "recipient_name", "text_3"]);
     expect(fields.find((f) => f.key === "recipient_name")).toMatchObject({ font: "script", width: 285 });
+    // The size declared by the template's @page rule, not the A4 default.
+    expect(template).toMatchObject({ pageWidth: expect.closeTo(720, 0), pageHeight: expect.closeTo(507, 0) });
     expect(fields.find((f) => f.text)?.text).toContain("Of {branch}, for the successful completion of the {season} Internship");
     const artwork = await pdfText(await storage().get(template.backgroundKey));
     expect(artwork).not.toContain("{{");

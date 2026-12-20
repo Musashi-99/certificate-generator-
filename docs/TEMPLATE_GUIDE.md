@@ -50,7 +50,8 @@ to by relative path (`fonts/name.woff2`). Scripts do not run and nothing is load
 the recipient, `cert_id` the certificate number (it replaces the whole line around it), and a sentence
 containing placeholders becomes editable wording.
 
-The page is A4 landscape (842 × 595 pt, or 1123 × 794 CSS px). For another size add, in points:
+The page size comes from a CSS `@page { size: 960px 675px }` rule if there is one; otherwise it is A4
+landscape (842 × 595 pt, or 1123 × 794 CSS px). You can also set it, in points:
 
 ```html
 <meta name="certificate-size" content="595x842">
