@@ -1,0 +1,109 @@
+@import "tailwindcss";
+
+@theme {
+  --color-primary: #f46a2d;
+  --color-primary-hover: #dd5520;
+  --color-primary-soft: #fff0e8;
+  --color-ink: #18212b;
+  --color-ink-muted: #66717d;
+  --color-success: #22a35a;
+  --color-success-soft: #eaf8ef;
+  --color-warning: #d99416;
+  --color-warning-soft: #fff6e3;
+  --color-danger: #e5484d;
+  --color-danger-soft: #fdedee;
+  --color-info: #3882f6;
+  --color-background: #f6f7f8;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f1f3f5;
+  --color-border: #e5e8eb;
+  --color-border-strong: #d6dce2;
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  body {
+    @apply bg-background text-ink text-sm leading-[22px];
+  }
+  h1 {
+    @apply text-[28px] leading-9 font-[650];
+  }
+  h2 {
+    @apply text-[21px] leading-7 font-semibold;
+  }
+  h3 {
+    @apply text-base leading-6 font-semibold;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-info);
+    outline-offset: 2px;
+  }
+  a {
+    @apply underline-offset-2;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-2xl border border-border bg-surface p-5 shadow-[0_4px_18px_rgba(24,33,43,.045)];
+  }
+  /* #C2461A keeps white button text at 4.5:1; the brand orange is used for accents. */
+  .btn {
+    @apply inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-border-strong bg-surface px-4 py-2 text-sm font-semibold no-underline transition-colors duration-150 hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-55;
+  }
+  .btn-primary {
+    @apply border-transparent bg-[#c2461a] text-white hover:bg-[#a83a13];
+  }
+  .btn-danger {
+    @apply border-transparent bg-[#c4272d] text-white hover:bg-[#a51f25];
+  }
+  .btn-ghost {
+    @apply border-transparent bg-transparent text-ink-muted;
+  }
+  .btn-sm {
+    @apply min-h-8 px-3 py-1 text-xs;
+  }
+  .label {
+    @apply mb-1 block text-xs font-semibold;
+  }
+  .input {
+    @apply min-h-10 w-full rounded-[10px] border border-border-strong bg-surface px-3 py-2 text-sm;
+  }
+  .help {
+    @apply mt-1 text-xs text-ink-muted;
+  }
+  .table-wrap {
+    @apply overflow-x-auto;
+  }
+  .table {
+    @apply w-full min-w-[640px] text-left text-[13px] leading-5;
+  }
+  .table th {
+    @apply bg-surface-muted px-3 py-2 font-semibold whitespace-nowrap;
+  }
+  .table td {
+    @apply border-b border-border px-3 py-2.5 align-top;
+  }
+  .mono {
+    @apply font-mono tabular-nums;
+  }
+  .alert {
+    @apply rounded-[10px] border px-3 py-2;
+  }
+  .alert-error {
+    @apply border-danger bg-danger-soft;
+  }
+  .alert-success {
+    @apply border-success bg-success-soft;
+  }
+  .alert-warning {
+    @apply border-warning bg-warning-soft;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

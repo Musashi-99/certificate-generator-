@@ -1,0 +1,33 @@
+name: idc-certificates
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: certs
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-certs-local-only}
+      POSTGRES_DB: certs
+    ports: ["127.0.0.1:5440:5432"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U certs"]
+      interval: 3s
+      retries: 20
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports: ["127.0.0.1:6390:6379"]
+    volumes: ["redisdata:/data"]
+  # S3-compatible private storage. Optional locally (STORAGE_DRIVER=local is the default).
+  s3:
+    image: chrislusf/seaweedfs:latest
+    profiles: ["s3"]
+    command: ["server", "-dir=/data", "-s3", "-ip.bind=0.0.0.0"]
+    environment:
+      AWS_ACCESS_KEY_ID: ${STORAGE_ACCESS_KEY_ID:-certs-local}
+      AWS_SECRET_ACCESS_KEY: ${STORAGE_SECRET_ACCESS_KEY:-certs-local-only}
+    ports: ["127.0.0.1:9100:8333"]
+    volumes: ["s3data:/data"]
+volumes:
+  pgdata:
+  redisdata:
+  s3data:

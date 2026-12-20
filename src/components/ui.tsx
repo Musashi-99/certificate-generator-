@@ -1,0 +1,73 @@
+import { AlertTriangle, CheckCircle2, Circle, Clock, type LucideIcon, XCircle } from "lucide-react";
+
+const TONES: Record<string, [string, LucideIcon]> = {
+  ISSUED: ["bg-success-soft", CheckCircle2],
+  VALID: ["bg-success-soft", CheckCircle2],
+  COMPLETED: ["bg-success-soft", CheckCircle2],
+  ACTIVE: ["bg-success-soft", CheckCircle2],
+  SENT: ["bg-success-soft", CheckCircle2],
+  PENDING: ["bg-warning-soft", Clock],
+  PROCESSING: ["bg-warning-soft", Clock],
+  VALIDATING: ["bg-warning-soft", Clock],
+  QUEUED: ["bg-warning-soft", Clock],
+  READY: ["bg-warning-soft", Clock],
+  INVITED: ["bg-warning-soft", Clock],
+  COMPLETED_WITH_ERRORS: ["bg-warning-soft", AlertTriangle],
+  DUPLICATE: ["bg-warning-soft", AlertTriangle],
+  FAILED: ["bg-danger-soft", XCircle],
+  REVOKED: ["bg-danger-soft", XCircle],
+  INVALID: ["bg-danger-soft", XCircle],
+  SUSPENDED: ["bg-danger-soft", XCircle],
+};
+const ICON_COLOURS: Record<string, string> = {
+  "bg-success-soft": "text-success",
+  "bg-warning-soft": "text-warning",
+  "bg-danger-soft": "text-danger",
+};
+
+export function StatusBadge({ status }: { status: string }) {
+  const [tone, Icon] = TONES[status] ?? ["bg-surface-muted", Circle];
+  return (
+    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${tone}`}>
+      <Icon aria-hidden className={`size-3 ${ICON_COLOURS[tone] ?? "text-ink-muted"}`} />
+      {status.charAt(0) + status.slice(1).toLowerCase().replace(/_/g, " ")}
+    </span>
+  );
+}
+
+export function PageHeader({ title, description, children }: { title: string; description?: string; children?: React.ReactNode }) {
+  return (
+    <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <h1>{title}</h1>
+        {description && <p className="text-ink-muted">{description}</p>}
+      </div>
+      {children && <div className="flex flex-wrap gap-2">{children}</div>}
+    </div>
+  );
+}
+
+export function EmptyState({ title, children }: { title: string; children?: React.ReactNode }) {
+  return (
+    <div className="rounded-xl border border-dashed border-border-strong p-8 text-center">
+      <p className="font-semibold">{title}</p>
+      {children && <div className="mt-2 text-ink-muted">{children}</div>}
+    </div>
+  );
+}
+
+export function MetricCard({ label, value, href }: { label: string; value: number; href?: string }) {
+  const body = (
+    <>
+      <p className="text-ink-muted">{label}</p>
+      <p className="text-[30px] leading-9 font-[650] tabular-nums">{value}</p>
+    </>
+  );
+  return href ? (
+    <a href={href} className="card block no-underline hover:border-primary">
+      {body}
+    </a>
+  ) : (
+    <div className="card">{body}</div>
+  );
+}

@@ -1,0 +1,290 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  SUPER_ADMIN
+  LAB_ADMIN
+  PROFESSOR
+}
+
+enum UserStatus {
+  INVITED
+  ACTIVE
+  SUSPENDED
+}
+
+enum TokenType {
+  INVITE
+  RESET
+}
+
+enum TemplateStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+enum CertificateStatus {
+  PENDING
+  ISSUED
+  FAILED
+  REVOKED
+}
+
+enum BatchStatus {
+  UPLOADED
+  VALIDATING
+  READY
+  PROCESSING
+  COMPLETED
+  COMPLETED_WITH_ERRORS
+  FAILED
+  CANCELLED
+}
+
+enum RowStatus {
+  PENDING
+  VALID
+  INVALID
+  DUPLICATE
+  QUEUED
+  ISSUED
+  FAILED
+  SKIPPED
+}
+
+enum EmailStatus {
+  QUEUED
+  SENT
+  FAILED
+}
+
+model User {
+  id           String     @id @default(cuid())
+  email        String     @unique
+  name         String
+  role         Role
+  status       UserStatus @default(INVITED)
+  passwordHash String?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  sessions Session[]
+  tokens   AuthToken[]
+  labs     ProfessorLab[]
+}
+
+model Session {
+  tokenHash String   @id
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model AuthToken {
+  tokenHash String    @id
+  type      TokenType
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  usedAt    DateTime?
+
+  @@index([userId])
+}
+
+model Lab {
+  id        String   @id @default(cuid())
+  name      String
+  code      String   @unique
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  members      ProfessorLab[]
+  programmes   Programme[]
+  templates    Template[]
+  certificates Certificate[]
+  batches      Batch[]
+}
+
+model ProfessorLab {
+  userId    String
+  labId     String
+  canRevoke Boolean @default(false)
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lab       Lab     @relation(fields: [labId], references: [id], onDelete: Cascade)
+
+  @@id([userId, labId])
+  @@index([labId])
+}
+
+model Programme {
+  id     String  @id @default(cuid())
+  labId  String
+  lab    Lab     @relation(fields: [labId], references: [id])
+  name   String
+  active Boolean @default(true)
+
+  certificates Certificate[]
+
+  @@unique([labId, name])
+}
+
+model Template {
+  id            String         @id @default(cuid())
+  familyId      String
+  version       Int
+  labId         String
+  lab           Lab            @relation(fields: [labId], references: [id])
+  name          String
+  status        TemplateStatus @default(DRAFT)
+  sourceKey     String
+  sourceType    String
+  backgroundKey String
+  pageWidth     Float
+  pageHeight    Float
+  layout        Json
+  createdById   String
+  approvedById  String?
+  approvedAt    DateTime?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  certificates Certificate[]
+  batches      Batch[]
+
+  @@unique([familyId, version])
+  @@index([labId, status])
+}
+
+model Certificate {
+  id                String            @id @default(cuid())
+  certificateNumber String            @unique
+  idempotencyKey    String            @unique
+  studentName       String
+  studentEmail      String?
+  labId             String
+  lab               Lab               @relation(fields: [labId], references: [id])
+  programmeId       String
+  programme         Programme         @relation(fields: [programmeId], references: [id])
+  programmeName     String
+  startDate         DateTime          @db.Date
+  endDate           DateTime          @db.Date
+  issueDate         DateTime          @db.Date
+  customFields      Json              @default("{}")
+  templateId        String
+  template          Template          @relation(fields: [templateId], references: [id])
+  templateVersion   Int
+  layoutSnapshot    Json
+  fileKey           String?
+  sha256            String?
+  status            CertificateStatus @default(PENDING)
+  failureReason     String?
+  lockToken         String?
+  lockedAt          DateTime?
+  issuedById        String
+  issuedAt          DateTime?
+  revokedById       String?
+  revokedAt         DateTime?
+  revocationReason  String?
+  batchId           String?
+  batch             Batch?            @relation(fields: [batchId], references: [id])
+  createdAt         DateTime          @default(now())
+
+  batchRow BatchRow?
+  emails   EmailDelivery[]
+
+  @@index([labId, status, issueDate])
+  @@index([issuedById])
+  @@index([studentName])
+  @@index([batchId])
+}
+
+model Batch {
+  id            String      @id @default(cuid())
+  labId         String
+  lab           Lab         @relation(fields: [labId], references: [id])
+  templateId    String
+  template      Template    @relation(fields: [templateId], references: [id])
+  programmeId   String?
+  createdById   String
+  status        BatchStatus @default(UPLOADED)
+  fileName      String
+  uploadKey     String
+  headers       Json
+  mapping       Json        @default("{}")
+  totalRows     Int
+  validRows     Int         @default(0)
+  invalidRows   Int         @default(0)
+  duplicateRows Int         @default(0)
+  issuedRows    Int         @default(0)
+  failedRows    Int         @default(0)
+  sendEmail     Boolean     @default(false)
+  createdAt     DateTime    @default(now())
+  confirmedAt   DateTime?
+  completedAt   DateTime?
+
+  rows         BatchRow[]
+  certificates Certificate[]
+
+  @@index([labId, createdAt])
+  @@index([createdById])
+}
+
+model BatchRow {
+  id             String       @id @default(cuid())
+  batchId        String
+  batch          Batch        @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  rowNumber      Int
+  idempotencyKey String       @unique
+  raw            Json
+  data           Json?
+  status         RowStatus    @default(PENDING)
+  errors         Json         @default("[]")
+  certificateId  String?      @unique
+  certificate    Certificate? @relation(fields: [certificateId], references: [id])
+
+  @@unique([batchId, rowNumber])
+  @@index([batchId, status])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String?
+  action    String
+  entity    String
+  entityId  String?
+  labId     String?
+  metadata  Json     @default("{}")
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([entity, entityId])
+}
+
+model EmailDelivery {
+  id            String      @id @default(cuid())
+  certificateId String
+  certificate   Certificate @relation(fields: [certificateId], references: [id])
+  to            String
+  status        EmailStatus @default(QUEUED)
+  messageId     String?
+  error         String?
+  createdAt     DateTime    @default(now())
+  sentAt        DateTime?
+
+  @@index([certificateId])
+}
+
+model Setting {
+  key   String @id
+  value Json
+}
